@@ -30,9 +30,11 @@ const {
   apiHandler,
   successResponse
 } = require("../lib/http/index.ts");
-const { checkApiRequest } = require("../lib/http/check-api-request.ts");
-const { checkApiQuery } = require("../lib/http/check-api-query.ts");
-const { checkApiParams } = require("../lib/http/check-api-params.ts");
+const {
+  checkApiRequest,
+  checkApiQuery,
+  checkApiParams,
+} = require("../lib/http/checks.ts");
 
 if (previous) require.extensions[".ts"] = previous;
 else delete require.extensions[".ts"];

@@ -102,6 +102,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./apps/stellensuche
+          build-contexts: shared=apps/shared
           file: ./apps/stellensuche/services/migration/Dockerfile
           load: true
           pull: true
@@ -138,6 +139,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./apps/stellensuche
+          build-contexts: shared=apps/shared
           file: ./apps/stellensuche/services/Dockerfile
           target: jobs
           load: true
@@ -176,6 +178,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./apps/stellensuche
+          build-contexts: shared=apps/shared
           file: ./apps/stellensuche/services/Dockerfile
           platforms: linux/amd64
           load: true

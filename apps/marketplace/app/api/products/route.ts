@@ -2,7 +2,7 @@ import {
   apiHandler,
   successResponse
 } from "@/lib/http";
-import { checkApiQuery } from "@/lib/http/check-api-query";
+import { checkApiQuery } from "@/lib/http/checks";
 import { catalogSchema } from "@/lib/schemas/catalog";
 import { listProducts } from "@/lib/catalog/service";
 

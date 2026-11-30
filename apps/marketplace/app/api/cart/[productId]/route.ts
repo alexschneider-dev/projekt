@@ -5,7 +5,7 @@ import {
 import { requireRole } from "@/lib/auth/api-guard";
 import { CUSTOMER } from "@/lib/auth/roles";
 import { checkOrigin } from "@/lib/http/check-origin";
-import { checkApiParams } from "@/lib/http/check-api-params";
+import { checkApiParams } from "@/lib/http/checks";
 import { cartItemParamsSchema } from "@/lib/schemas/cart";
 import { removeFromCart } from "@/lib/cart/service";
 

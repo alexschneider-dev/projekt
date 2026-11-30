@@ -5,8 +5,10 @@ import {
 import { requireRole } from "@/lib/auth/api-guard";
 import { SUPER_ADMIN } from "@/lib/auth/roles";
 import { checkOrigin } from "@/lib/http/check-origin";
-import { checkApiParams } from "@/lib/http/check-api-params";
-import { checkApiRequest } from "@/lib/http/check-api-request";
+import {
+  checkApiParams,
+  checkApiRequest,
+} from "@/lib/http/checks";
 import {
   sellerParamsSchema,
   sellerStatusSchema

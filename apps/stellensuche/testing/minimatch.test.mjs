@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import minimatch from "../tools/minimatch-compat/index.cjs";
+import minimatch from "minimatch";
 
 
 const require = createRequire(import.meta.url);
@@ -73,8 +73,8 @@ test("Lockdatei verwendet die echte korrigierte minimatch-Version", () => {
   assert.equal(modern.version, "11.0.4");
   for (const [path, entry] of Object.entries(lock.packages)) {
     if (path.endsWith("node_modules/minimatch")) {
-      assert.equal(entry.link, true, path);
-      assert.equal(entry.resolved, "tools/minimatch-compat", path);
+      assert.equal(entry.name, "minimatch-compat", path);
+      assert.equal(entry.resolved, "file:tools/minimatch-compat", path);
     }
   }
 });

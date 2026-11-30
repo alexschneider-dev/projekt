@@ -13,9 +13,11 @@ import {
   createApiError,
   ERROR_API,
 } from "../lib/http/errors";
-import { checkApiRequest } from "../lib/http/check-api-request";
-import { checkApiQuery } from "../lib/http/check-api-query";
-import { checkApiParams } from "../lib/http/check-api-params";
+import {
+  checkApiRequest,
+  checkApiQuery,
+  checkApiParams,
+} from "../lib/http/checks";
 
 
 afterEach(() => {

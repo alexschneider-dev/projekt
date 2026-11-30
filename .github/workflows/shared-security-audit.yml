@@ -154,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        application: [apps/stellensuche, apps/marketplace]
+        application: [apps/stellensuche, apps/marketplace, apps/shared]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

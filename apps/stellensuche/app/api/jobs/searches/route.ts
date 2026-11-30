@@ -3,7 +3,7 @@ import {
   apiHandler,
   successResponse,
 } from "@/lib/http";
-import { checkApiRequest } from "@/lib/http/check-api-request";
+import { checkApiRequest } from "@/lib/http/checks";
 import { jobSearchSchema } from "@/lib/schemas/jobs/jobs.schema";
 import { prisma } from "@/lib/prisma";
 import { createSearch } from "@/scripts/jobs/limits.mjs";

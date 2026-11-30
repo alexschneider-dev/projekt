@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { checkApiRequest } from "@/lib/http/check-api-request";
+import { checkApiRequest } from "@/lib/http/checks";
 import {
   createApiError,
   ERROR_API

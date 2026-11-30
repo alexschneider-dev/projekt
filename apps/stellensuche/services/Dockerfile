@@ -10,7 +10,8 @@ WORKDIR /app
 COPY tools/fast-glob ./tools/fast-glob
 COPY tools/minimatch-compat ./tools/minimatch-compat
 COPY tools/picomatch-secure ./tools/picomatch-secure
-COPY package.json package-lock.json ./
+COPY --from=shared / /shared
+COPY .npmrc package.json package-lock.json ./
 COPY services/migration/package.json ./services/migration/package.json
 
 RUN npm ci

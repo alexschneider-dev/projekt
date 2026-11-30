@@ -3,6 +3,8 @@ services:
   marketplace:
     image: projekt-marketplace-dev:${MARKETPLACE_DEV_VERSION:-1.00}
     build:
+      additional_contexts:
+        shared: ../../../../shared
       context: ../../..
       dockerfile: services/development/Dockerfile
     environment:
@@ -28,6 +30,10 @@ services:
       start_period: 30s
     develop:
       watch:
+        - action: rebuild
+          path: ../../../../shared
+        - action: rebuild
+          path: ../../../.npmrc
         - action: sync
           path: ../../..
           target: /app
@@ -62,6 +68,8 @@ services:
 
   marketplace-websocket:
     build:
+      additional_contexts:
+        shared: ../../../../shared
       context: ../../..
       dockerfile: services/websocket/Dockerfile
     image: projekt-marketplace-websocket-dev:${MARKETPLACE_DEV_VERSION:-1.00}

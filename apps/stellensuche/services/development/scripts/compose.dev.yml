@@ -21,6 +21,8 @@ services:
   nextjs-projekt:
     profiles: ["dev"]
     build:
+      additional_contexts:
+        shared: ../../../../shared
       context: ../../..
       dockerfile: services/development/Dockerfile-dev
     image: projekt:${PROJEKT_DEV_VERSION}
@@ -42,6 +44,10 @@ services:
           create_host_path: false
     develop:
       watch:
+        - action: rebuild
+          path: ../../../../shared
+        - action: rebuild
+          path: ../../../.npmrc
         - action: sync
           path: ../../..
           target: /app
@@ -103,6 +109,8 @@ services:
   jobs:
     profiles: ["jobs"]
     build:
+      additional_contexts:
+        shared: ../../../../shared
       context: ../../..
       dockerfile: services/Dockerfile
       target: jobs

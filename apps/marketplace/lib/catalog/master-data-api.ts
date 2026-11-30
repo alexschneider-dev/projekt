@@ -1,9 +1,11 @@
 import { checkOrigin } from "@/lib/http/check-origin";
 import { requireRole } from "@/lib/auth/api-guard";
 import { SUPER_ADMIN } from "@/lib/auth/roles";
-import { checkApiParams } from "@/lib/http/check-api-params";
-import { checkApiQuery } from "@/lib/http/check-api-query";
-import { checkApiRequest } from "@/lib/http/check-api-request";
+import {
+  checkApiParams,
+  checkApiQuery,
+  checkApiRequest,
+} from "@/lib/http/checks";
 import { successResponse } from "@/lib/http";
 import {
   HTTP_STATUS

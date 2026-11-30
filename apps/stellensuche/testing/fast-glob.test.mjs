@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from "node
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
-import glob, { globSync } from "../tools/fast-glob/index.cjs";
+import glob, { globSync } from "fast-glob";
 
 
 const require = createRequire(import.meta.url);

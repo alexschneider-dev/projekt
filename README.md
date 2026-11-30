@@ -5,6 +5,7 @@ Infrastruktur. Alle Bereiche werden in einem Git-Repository versioniert.
 
 ```text
 apps/
+  shared/                  Gemeinsame HTTP-, Validierungs- und Mutation-Hilfsfunktionen
   stellensuche/             Next.js, Prisma, Importdienst, Tests und Docker-Builds
   marketplace/              Stuhlkatalog, Verkäuferangebote, Bildimport und eigene Anmeldung
 infrastructure/
@@ -15,6 +16,14 @@ infrastructure/
 production/                Zentrale Bereitstellung und Betriebsparameter
 docs/                     Übergreifende Entwicklungs- und Betriebsanleitungen
 ```
+
+## Gemeinsame Funktionen
+
+[apps/shared](apps/shared/README.md) enthält das lokale Paket `@projekt/shared`.
+Beide Anwendungen verwenden es für API-Validierung, HTTP-Antworten, `ApiError`,
+`fetchJson` und `useAppMutation`. Prisma, Rollen und fachliche Fehler bleiben
+in der jeweiligen Anwendung. Nach Änderungen am gemeinsamen Paket aktualisiert
+`npm run setup` die installierten Kopien beider Anwendungen.
 
 ## Stellensuche entwickeln
 

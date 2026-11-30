@@ -3,7 +3,7 @@ import {
   apiHandler,
   successResponse,
 } from "@/lib/http";
-import { checkApiRequest } from "@/lib/http/check-api-request";
+import { checkApiRequest } from "@/lib/http/checks";
 import { jobCsvSchema } from "@/lib/schemas/jobs/csv.schema";
 import { applyJobsFromCsv } from "@/lib/jobs/apply-csv";
 

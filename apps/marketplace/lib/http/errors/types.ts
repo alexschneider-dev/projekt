@@ -1,5 +1,1 @@
-export type ApiErrorDefinition = {
-  readonly status: number;
-  readonly code: string;
-  readonly message: string;
-};
+export type { ApiErrorDefinition } from "@projekt/shared/http/errors/types";

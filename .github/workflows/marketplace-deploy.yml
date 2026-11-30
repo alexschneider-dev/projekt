@@ -49,6 +49,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: apps/marketplace
+          build-contexts: shared=apps/shared
           file: apps/marketplace/Dockerfile
           platforms: linux/amd64
           load: true
@@ -86,6 +87,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: apps/marketplace
+          build-contexts: shared=apps/shared
           file: apps/marketplace/services/migration/Dockerfile
           platforms: linux/amd64
           load: true

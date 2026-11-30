@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - apps/marketplace/**
+      - apps/shared/**
       - infrastructure/postgres/**
       - production/**
       - .github/workflows/marketplace-*.yml
@@ -11,6 +12,7 @@ on:
     branches: [main]
     paths:
       - apps/marketplace/**
+      - apps/shared/**
       - infrastructure/postgres/**
       - production/**
       - .github/workflows/marketplace-*.yml

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import picomatch from "../tools/picomatch-secure/index.js";
+import picomatch from "picomatch";
 
 
 const require = createRequire(import.meta.url);
@@ -60,7 +60,7 @@ test("Installierte Verbraucher und Lockdatei verwenden ausschließlich den lokal
   ]) {
     const consumer = createRequire(require.resolve(name));
 
-    assert.equal(consumer("picomatch"), picomatch, name);
+    assert.equal(consumer.resolve("picomatch"), require.resolve("picomatch"), name);
   }
 
   const lock = require("../package-lock.json");
@@ -68,7 +68,7 @@ test("Installierte Verbraucher und Lockdatei verwenden ausschließlich den lokal
 
   assert.ok(entries.length > 0);
   for (const [path, entry] of entries) {
-    assert.equal(entry.link, true, path);
-    assert.equal(entry.resolved, "tools/picomatch-secure", path);
+    assert.equal(entry.version, "4.0.7-projekt.1", path);
+    assert.equal(entry.resolved, "file:tools/picomatch-secure", path);
   }
 });

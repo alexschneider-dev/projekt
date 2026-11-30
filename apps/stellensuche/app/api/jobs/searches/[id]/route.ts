@@ -3,8 +3,10 @@ import {
   apiHandler,
   successResponse,
 } from "@/lib/http";
-import { checkApiParams } from "@/lib/http/check-api-params";
-import { checkApiRequest } from "@/lib/http/check-api-request";
+import {
+  checkApiParams,
+  checkApiRequest,
+} from "@/lib/http/checks";
 import {
   jobSearchParamsSchema,
   updateJobSearchSchema,

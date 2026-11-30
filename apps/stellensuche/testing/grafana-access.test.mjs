@@ -4,9 +4,23 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as roles from "../lib/auth/roles.ts";
-import { HTTP_STATUS } from "../lib/http/status.ts";
+import { createRequire } from "node:module";
 import { GRAFANA_ROLES } from "../lib/observability/roles.ts";
 
+
+// Node kompiliert TypeScript aus installierten Paketen nicht selbst.
+const require = createRequire(import.meta.url);
+const previous = require.extensions[".ts"];
+require.extensions[".ts"] = (module, filename) => {
+  const compiled = ts.transpileModule(readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  });
+
+  module._compile(compiled.outputText, filename);
+};
+const { HTTP_STATUS } = require("../lib/http/status.ts");
+if (previous) require.extensions[".ts"] = previous;
+else delete require.extensions[".ts"];
 
 const source = readFileSync(
   new URL(

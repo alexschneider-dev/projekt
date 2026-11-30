@@ -120,6 +120,8 @@ try {
 
     await run("docker", [
       "build",
+      "--build-context",
+      "shared=../shared",
       "--platform=linux/arm64",
       "-f",
       "testing/Dockerfile.visual",

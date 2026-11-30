@@ -3,13 +3,15 @@ import {
   apiHandler,
   successResponse,
 } from "@/lib/http";
-import { checkApiQuery } from "@/lib/http/check-api-query";
+import {
+  checkApiQuery,
+  checkApiRequest,
+} from "@/lib/http/checks";
 import {
   jobsQuerySchema,
   updateJobStatusSchema,
 } from "@/lib/schemas/jobs/jobs.schema";
 import { listJobs } from "@/lib/jobs/list";
-import { checkApiRequest } from "@/lib/http/check-api-request";
 import { prisma } from "@/lib/prisma";
 import { JOB_LINK_SELECT } from "@/lib/jobs/select";
 

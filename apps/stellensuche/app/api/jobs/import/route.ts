@@ -10,7 +10,7 @@ import {
   updateJobSchedule,
 } from "@/lib/jobs/import-state";
 
-import { checkApiRequest } from "@/lib/http/check-api-request";
+import { checkApiRequest } from "@/lib/http/checks";
 import { jobScheduleSchema } from "@/lib/schemas/jobs/jobs.schema";
 
 export const GET = apiHandler(async () => {
