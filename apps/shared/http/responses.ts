@@ -1,4 +1,4 @@
-import { HTTP_STATUS } from "./status";
+import { HTTP_STATUS } from "./status.js";
 
 
 export function createApiHandler(errorResponse: (error: unknown) => Response) {

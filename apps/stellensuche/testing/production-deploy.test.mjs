@@ -317,17 +317,20 @@ for (const service of [
   "nginx",
   "jobs",
   "marketplace",
-  "marketplace-websocket"
+  "marketplace-websocket",
+  "redis"
 ]) {
   for (const rollback of [
     false,
-    true
+    true,
+    ...(service === "redis" ? ["digest_mismatch"] : []),
   ]) {
     test(`Nur ${service} erhält Image und Konfiguration; Rollback=${rollback}`, t => {
       const dir = fixture(t);
       const log = join(dir, "calls");
       const captured = join(dir, "applied.yml");
       const repositories = {
+        redis: "projekt-redis",
         nextjs: "projekt",
         nginx: "nginx-projekt",
         jobs: "projekt-jobs",
@@ -335,6 +338,8 @@ for (const service of [
         "marketplace-websocket": "projekt-marketplace-websocket",
       };
       const repository = repositories[service];
+      const version = service === "redis" ? `sha256:${"a".repeat(64)}` : "2.0";
+      const releaseImage = `ghcr.io/alexschneider-dev/${repository}${service === "redis" ? "@" : ":"}${version}`;
       const dockerPath = run("sh", [
         "-c",
         "command -v docker"
@@ -433,14 +438,16 @@ if (args[0] === 'service' && args[1] === 'inspect') {
       const result = run("bash", [
         join(dir, "deploy.sh"),
         service,
-        "2.0"
+        version
       ], {
         PATH: `${dir}/bin:${process.env.PATH}`,
         CALL_LOG: log,
         CAPTURED: captured,
         REAL_DOCKER: dockerPath,
-        TEST_STATE: rollback ? "rollback_completed" : "completed",
-        TEST_IMAGE: `ghcr.io/alexschneider-dev/${repository}:2.0@sha256:test`,
+        TEST_STATE: rollback === true ? "rollback_completed" : "completed",
+        TEST_IMAGE: service === "redis"
+          ? (rollback === "digest_mismatch" ? releaseImage.replace(/a{64}$/, "b".repeat(64)) : releaseImage)
+          : `${releaseImage}@sha256:test`,
       });
 
       assert.equal(result.status, rollback ? 1 : 0, result.stderr);
@@ -459,15 +466,15 @@ if (args[0] === 'service' && args[1] === 'inspect') {
 
       const spec = applied.services[service];
 
-      assert.equal(spec.image, `ghcr.io/alexschneider-dev/${repository}:2.0`);
+      assert.equal(spec.image, releaseImage);
       assert.equal(spec.deploy.replicas, 4);
-      assert.equal(spec.deploy.update_config.order, base.services[service].deploy.update_config.order);
+      assert.equal(spec.deploy.update_config?.order, base.services[service].deploy.update_config?.order);
       assert.deepEqual(spec.command, base.services[service].command);
       assert.deepEqual(spec.entrypoint, base.services[service].entrypoint);
       assert.ok(!Object.hasOwn(spec.networks, "unexpected"));
       assert.equal(Number(spec.deploy.resources.limits.memory), 384 * 1024 * 1024);
 
-      if (service === "nginx") {
+      if (service === "nginx" || service === "redis") {
         assert.equal(spec.secrets?.length || 0, 0);
       } else {
         assert.ok(spec.secrets.some(secret => secret.target === "runtime_NEW_API_TOKEN"));
@@ -673,3 +680,20 @@ for (const unknown of [
     assert.ok(!result.stderr.includes("testwert"));
   });
 }
+
+test("Redis lehnt Tags und ungültige Digests vor jedem Serverzugriff ab", () => {
+  for (const version of [
+    "7.4.12-projekt.1",
+    "sha256:abc",
+    `sha256:${"a".repeat(64)};true`,
+  ]) {
+    const result = run("bash", [
+      join(root, "production/deploy.sh"),
+      "redis",
+      version,
+    ]);
+
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr, "");
+  }
+});

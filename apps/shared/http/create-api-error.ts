@@ -1,8 +1,8 @@
 import {
   ApiError,
   type ApiErrorOptions,
-} from "./api-error";
-import type { ApiErrorDefinition } from "./errors/types";
+} from "./api-error.js";
+import type { ApiErrorDefinition } from "./errors/types.js";
 
 
 export function createApiError<TDetails = unknown>(

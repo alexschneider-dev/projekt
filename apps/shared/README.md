@@ -31,7 +31,14 @@ Anschließend `npm run check` und die passenden Anwendungstests starten.
 `npm run check` prüft zuerst den gemeinsamen Quellcode, danach beide Apps.
 Nicht direkt die installierten Dateien in `node_modules` bearbeiten.
 
-Next.js kompiliert das TypeScript-Paket über `transpilePackages`. Docker-Builds
+Das Paket erzeugt beim Installieren über `prepare` JavaScript unter `dist/`.
+Die Laufzeitexporte verwenden diese Ausgabe; TypeScript verwendet weiterhin
+die Quelldateien für die Typprüfung. Dadurch können auch Node und Playwright
+das installierte Paket ohne TypeScript-Transformation laden. Der Build benötigt
+nur Node.js 22.22.2 oder neuer innerhalb der 22er-Reihe.
+`npm run check` prüft zusätzlich die nativen `import`- und `require`-Exporte.
+
+Next.js bindet das Paket über `transpilePackages` ein. Docker-Builds
 verwenden den zusätzlichen Build-Kontext `shared`; GitHub Actions und die
 Entwicklungs-Compose-Dateien konfigurieren ihn bereits. Compose Watch baut bei
 Änderungen an diesem Ordner die Entwicklungsanwendung neu.

@@ -33,16 +33,24 @@ case "$SERVICE" in
     SWARM_SERVICE="projekt_nginx"
     IMAGE="ghcr.io/alexschneider-dev/nginx-projekt"
     ;;
+  redis)
+    SWARM_SERVICE="projekt_redis"
+    IMAGE="ghcr.io/alexschneider-dev/projekt-redis"
+    ;;
   *)
     echo "Unbekannter Service: $SERVICE"
     exit 1
     ;;
 esac
 
-if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
+if [[ "$SERVICE" == redis ]]; then
+  [[ "$VERSION" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
+  RELEASE_IMAGE="${IMAGE}@${VERSION}"
+elif [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
   echo "Ungültige Version" >&2
   exit 1
 fi
+if [[ "$SERVICE" != redis ]]; then RELEASE_IMAGE="${IMAGE}:${VERSION}"; fi
 
 # Gemeinsame Sperre für Service- und Stack-Bereitstellungen auf dem Manager.
 exec 9>/var/lock/projekt-deploy.lock
@@ -66,7 +74,7 @@ node runtime-overlay.mjs "$RUNTIME" "$work_dir/runtime.json" "$SERVICE"
 # Für andere Services werden bei der Auswahl keine Image-Variablen benötigt.
 docker stack config --skip-interpolation \
   -c compose.swarm.yml > "$work_dir/all.yml"
-node - "$SERVICE" "$work_dir" "${IMAGE}:${VERSION}" <<'NODE'
+node - "$SERVICE" "$work_dir" "$RELEASE_IMAGE" <<'NODE'
 const fs = require("node:fs");
 const [
   service,
@@ -114,9 +122,9 @@ NODE
 
 # Nach dem Filtern bleibt nur der Image-Platzhalter des ausgewählten Service übrig.
 key="$(printf '%s' "$SERVICE" | tr '[:lower:]-' '[:upper:]_')_IMAGE"
-export "$key=${IMAGE}:${VERSION}"
+export "$key=$RELEASE_IMAGE"
 docker stack config -c "$work_dir/service.yml" -c "$work_dir/runtime.json" -c "$work_dir/image.json" >/dev/null
-docker pull "${IMAGE}:${VERSION}"
+docker pull "$RELEASE_IMAGE"
 # Niemals --prune ergänzen: Alle anderen projekt-Services fehlen hier absichtlich.
 docker stack deploy --detach=false --with-registry-auth --resolve-image always \
   -c "$work_dir/service.yml" -c "$work_dir/runtime.json" -c "$work_dir/image.json" projekt
@@ -146,12 +154,13 @@ if [[ "$pending" == true ]]; then
   exit 1
 fi
 for deployed_service in "${services[@]}"; do
-  expected="${IMAGE}:${VERSION}"
+  expected="$RELEASE_IMAGE"
   if [[ "$deployed_service" != "$SERVICE" ]]; then
     expected="ghcr.io/alexschneider-dev/projekt-${deployed_service}:${VERSION}"
   fi
   actual=$(docker service inspect "projekt_${deployed_service}" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
-  if [[ "${actual%%@*}" != "$expected" ]]; then
+  if { [[ "$SERVICE" == redis && "$actual" != "$expected" ]]; } ||
+     { [[ "$SERVICE" != redis && "${actual%%@*}" != "$expected" ]]; }; then
     echo "Deployment nicht erfolgreich: $deployed_service verwendet ein anderes Image." >&2
     exit 1
   fi

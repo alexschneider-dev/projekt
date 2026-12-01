@@ -1,0 +1,48 @@
+name: Infrastruktur – Redis prüfen und bereitstellen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Veröffentlichtes Redis-Image einmalig auflösen
+        id: image
+        run: |
+          set -Eeuo pipefail
+          image=ghcr.io/alexschneider-dev/projekt-redis:7.4.12-projekt.1
+          docker pull "$image"
+          ref=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}')
+          [[ "$ref" =~ ^ghcr.io/alexschneider-dev/projekt-redis@sha256:[a-f0-9]{64}$ ]]
+          echo "digest=${ref##*@}" >> "$GITHUB_OUTPUT"
+          echo "image=$ref" >> "$GITHUB_OUTPUT"
+      - name: Genau dieses Image vor der Bereitstellung prüfen
+        uses: ./.github/actions/audit-image
+        with:
+          image: ${{ steps.image.outputs.image }}
+  deploy:
+    needs: audit
+    uses: ./.github/workflows/shared-deploy-service.yml
+    with:
+      service: redis
+      version: ${{ needs.audit.outputs.digest }}
+    secrets: inherit

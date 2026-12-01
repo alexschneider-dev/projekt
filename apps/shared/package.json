@@ -3,8 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "exports": {
-    "./http/*": "./http/*.ts",
-    "./query/*": "./query/*.ts"
+    "./http/*": {
+      "types": "./http/*.ts",
+      "default": "./dist/http/*.js"
+    },
+    "./query/*": {
+      "types": "./query/*.ts",
+      "default": "./dist/query/*.js"
+    }
   },
   "peerDependencies": {
     "zod": "^4.0.0",
@@ -13,12 +19,17 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck",
-    "audit:dependencies": "npm audit --package-lock-only --include=dev --audit-level=low"
+    "check": "npm run typecheck && npm run build && npm test",
+    "audit:dependencies": "npm audit --package-lock-only --include=dev --audit-level=low",
+    "build": "node build.mjs",
+    "prepare": "npm run build",
+    "test": "node --test testing/runtime.test.mjs"
   },
   "files": [
     "http",
-    "query"
+    "query",
+    "dist",
+    "build.mjs"
   ],
   "devDependencies": {
     "typescript": "5.9.3",
@@ -26,5 +37,8 @@
     "react": "19.3.1",
     "zod": "4.6.7",
     "@tanstack/react-query": "5.108.0"
+  },
+  "engines": {
+    "node": ">=22.22.2 <23"
   }
 }

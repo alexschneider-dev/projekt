@@ -43,3 +43,6 @@ devnotes.md
 coverage/
 playwright-report/
 test-results/
+
+# Generiertes gemeinsames Paket
+/apps/shared/dist/

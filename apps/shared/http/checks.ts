@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { createApiError } from "./create-api-error";
-import type { ApiErrorDefinition } from "./errors/types";
+import { createApiError } from "./create-api-error.js";
+import type { ApiErrorDefinition } from "./errors/types.js";
 
 
 type ValidationContext = {

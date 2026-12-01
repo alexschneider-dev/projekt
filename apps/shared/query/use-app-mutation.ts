@@ -5,7 +5,7 @@ import {
   useQueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
-import { ApiError } from "../http/api-error";
+import { ApiError } from "../http/api-error.js";
 
 
 export type SuccessResponseType = {

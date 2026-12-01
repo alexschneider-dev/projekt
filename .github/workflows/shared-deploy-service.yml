@@ -31,8 +31,12 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -Eeuo pipefail
-          [[ "$SERVICE" =~ ^(nextjs|nginx|jobs|marketplace|marketplace-websocket)$ ]]
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]
+          [[ "$SERVICE" =~ ^(nextjs|nginx|jobs|marketplace|marketplace-websocket|redis)$ ]]
+          if [[ "$SERVICE" == redis ]]; then
+            [[ "$VERSION" =~ ^sha256:[a-f0-9]{64}$ ]]
+          else
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]
+          fi
 
       - name: SSH konfigurieren
         env:

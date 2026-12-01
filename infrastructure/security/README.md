@@ -115,8 +115,9 @@ Ein erneuter Audit desselben laufenden Digests repariert kein Image. Nach einem
 sauberen Build muss das jeweilige Image über den vorgesehenen Releaseweg
 bereitgestellt werden. Erst der folgende Live-Audit prüft den neuen Stand.
 Der Stack-Konfigurationsworkflow bewahrt die bestehenden Edge- und Redis-Images;
-diese beiden Dienste benötigen nach erfolgreichem Build ein gezieltes manuelles
-Image-Update. Die Images heißen `projekt-haproxy:3.2.27-projekt.1` und
+diese beiden Dienste benötigen nach erfolgreichem Build ein gezieltes
+Image-Update. Für Redis gibt es den unten beschriebenen Workflow; Edge wird
+weiterhin manuell aktualisiert. Die Images heißen `projekt-haproxy:3.2.27-projekt.1` und
 `projekt-redis:7.4.12-projekt.1` unter `ghcr.io/alexschneider-dev/`.
 
 ## Lokale Prüfungen
@@ -148,3 +149,21 @@ Warteintervalle). Andere Export-, Zugriffs- und Integritätsfehler brechen sofor
 ab. Jeder Versuch ersetzt die vorherige Textausgabe; nur ein erfolgreicher,
 anschließend vollständig validierter Export wird als Inventar veröffentlicht.
 Der vorhandene Server-Exporter muss hierfür nicht neu installiert werden.
+
+
+### Redis mit geprüftem Digest bereitstellen
+
+1. „Infrastruktur – Sicherheitsimages bauen“ auf `main` erfolgreich abschließen.
+   Der Redis-Build erzwingt mindestens `3.5.9-r2` für `libcrypto3` und `libssl3`.
+2. „Infrastruktur – Redis prüfen und bereitstellen“ auf `main` starten.
+   Der Workflow löst `projekt-redis:7.4.12-projekt.1` einmalig auf, prüft den
+   unveränderlichen Digest streng mit Trivy und übergibt genau diesen Digest
+   an die gemeinsame Bereitstellung. Ein später verschobener Tag wird nicht
+   erneut aufgelöst. Nach dem Rollout muss das tatsächlich konfigurierte Image
+   exakt übereinstimmen; ein Rollback oder abweichender Digest führt zum Fehler.
+3. Anschließend „Gemeinsam – Sicherheitsprüfung“ ausführen.
+
+Die Bereitstellung übernimmt ausschließlich Redis und verwendet die Ressourcen,
+Volumes, Startparameter und Update-Einstellungen aus `production/compose.swarm.yml`.
+Die bestehende CI-Synchronisation aktualisiert das Deployment-Skript automatisch.
+Ein manueller `docker service update` ist für Redis damit nicht mehr erforderlich.

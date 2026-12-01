@@ -1,7 +1,7 @@
-import { ApiError } from "./api-error";
-import { createApiError } from "./create-api-error";
-import { HTTP_STATUS } from "./status";
-import type { ApiErrorDefinition } from "./errors/types";
+import { ApiError } from "./api-error.js";
+import { createApiError } from "./create-api-error.js";
+import { HTTP_STATUS } from "./status.js";
+import type { ApiErrorDefinition } from "./errors/types.js";
 
 
 export type FetchJsonOptions = {
