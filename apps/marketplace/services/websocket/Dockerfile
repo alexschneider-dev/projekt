@@ -1,6 +1,7 @@
 FROM node:22-alpine3.24 AS dependencies
 WORKDIR /app
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache \
+  && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 COPY --from=shared / /shared
 COPY .npmrc package.json package-lock.json ./
 COPY tools ./tools
@@ -10,6 +11,7 @@ RUN npm ci --omit=dev --workspace marketplace-websocket --include-workspace-root
 FROM node:22-alpine3.24 AS runtime
 # Die installierte Anwendung benötigt zur Laufzeit weder npm noch Yarn.
 RUN apk upgrade --no-cache \
+  && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
     /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg /root/.npm
 WORKDIR /app

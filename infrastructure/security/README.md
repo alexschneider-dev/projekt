@@ -154,7 +154,7 @@ Der vorhandene Server-Exporter muss hierfür nicht neu installiert werden.
 ### Redis mit geprüftem Digest bereitstellen
 
 1. „Infrastruktur – Sicherheitsimages bauen“ auf `main` erfolgreich abschließen.
-   Der Redis-Build erzwingt mindestens `3.5.9-r2` für `libcrypto3` und `libssl3`.
+   Der Redis-Build erzwingt mindestens `3.5.10-r0` für `libcrypto3` und `libssl3`.
 2. „Infrastruktur – Redis prüfen und bereitstellen“ auf `main` starten.
    Der Workflow löst `projekt-redis:7.4.12-projekt.1` einmalig auf, prüft den
    unveränderlichen Digest streng mit Trivy und übergibt genau diesen Digest
@@ -167,3 +167,32 @@ Die Bereitstellung übernimmt ausschließlich Redis und verwendet die Ressourcen
 Volumes, Startparameter und Update-Einstellungen aus `production/compose.swarm.yml`.
 Die bestehende CI-Synchronisation aktualisiert das Deployment-Skript automatisch.
 Ein manueller `docker service update` ist für Redis damit nicht mehr erforderlich.
+
+
+### OpenSSL-Sicherheitsstand ab 2. Dezember 2026
+
+Die selbst verwalteten Alpine-Laufzeitimages erzwingen für `libcrypto3` und
+`libssl3` mindestens `3.5.10-r0`. Das umfasst beide Anwendungen samt Import,
+Migration, WebSocket-Dienst und internen Proxys, den gemeinsamen Nginx,
+Redis, Edge, cAdvisor und den Python-Swarm-Exporter. Die entsprechenden
+Dev-Images verwenden dieselbe Untergrenze. Ein Paketmirror ohne diese Version
+lässt den Build fehlschlagen, statt ein älteres Image zu veröffentlichen.
+
+Nach dem Commit und Push nacheinander bereitstellen:
+
+1. „Infrastruktur – Sicherheitsimages bauen“ auf `main` erfolgreich abschließen.
+2. „Infrastruktur – Redis prüfen und bereitstellen“ ausführen.
+3. Beide App-Releaseworkflows, den Marketplace-WebSocket-Workflow und
+   „Infrastruktur – Nginx“ mit jeweils einer neuen Versionsnummer und
+   `deploy: true` ausführen. Die App-Releases bauen ihre Migrationen und
+   internen Proxys mit; Stellensuche aktualisiert außerdem den Importdienst.
+4. „Infrastruktur – Observability“ mit `deploy: true` ausführen.
+5. Edge auf den neu veröffentlichten Digest von
+   `ghcr.io/alexschneider-dev/projekt-haproxy:3.2.27-projekt.1` aktualisieren.
+6. „Gemeinsam – Sicherheitsprüfung“ ausführen. Maßgeblich sind die tatsächlich
+   laufenden Digests. Bei unveränderten Tags insbesondere cAdvisor und den
+   Python-Swarm-Exporter kontrollieren und nötigenfalls nach einem erneuten
+   Pull ausdrücklich auf den neuen Digest aktualisieren.
+
+Ein bestandener npm-Audit prüft nur JavaScript-Abhängigkeiten; die Systempakete
+werden separat durch die strengen Image-Prüfungen kontrolliert.

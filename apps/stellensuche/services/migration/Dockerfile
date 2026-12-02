@@ -1,6 +1,8 @@
 FROM node:22-alpine3.24
 
-RUN apk upgrade --no-cache && apk add --no-cache openssl
+RUN apk upgrade --no-cache \
+  && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+  && apk add --no-cache openssl
 
 WORKDIR /app
 

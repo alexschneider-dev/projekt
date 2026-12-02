@@ -4,7 +4,9 @@ FROM ghcr.io/google/cadvisor:0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad46
 USER root
 COPY --from=toolchain /usr/local/go /usr/local/go
 ENV PATH=/usr/local/go/bin:$PATH GOTOOLCHAIN=local GOMAXPROCS=2 CGO_ENABLED=1
-RUN apk upgrade --no-cache && apk add --no-cache bash build-base linux-headers git
+RUN apk upgrade --no-cache \
+  && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+  && apk add --no-cache bash build-base linux-headers git
 ADD --checksum=sha256:5da5f8872bde14b3634c9688d980f68bda28b510268723cc12973eedbab9fecc https://sourceforge.net/projects/perfmon2/files/libpfm4/libpfm-4.11.0.tar.gz/download /tmp/libpfm.tar.gz
 RUN tar -xzf /tmp/libpfm.tar.gz -C /tmp \
     && make -C /tmp/libpfm-4.11.0 -j2 DIRS='lib tests include' \
@@ -26,6 +28,7 @@ RUN --mount=type=cache,target=/root/go/pkg/mod --mount=type=cache,target=/root/.
       -o /out/cadvisor .
 
 FROM ghcr.io/google/cadvisor:0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache \
+  && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 COPY --from=build /out/cadvisor /usr/bin/cadvisor
 COPY --from=build /usr/local/lib/libpfm.so* /usr/local/lib/

@@ -2,6 +2,7 @@ FROM alpine:3.24
 
 # Dieselben Nginx-Pakete wie in Produktion verwenden.
 RUN apk upgrade --no-cache \
+  && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
   && apk add --no-cache 'nginx>=1.30.7' nginx-mod-http-brotli \
   && mkdir -p /etc/nginx/conf.d /run/nginx \
   && rm -f /etc/nginx/conf.d/* \
