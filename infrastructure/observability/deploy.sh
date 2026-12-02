@@ -29,7 +29,9 @@ node=$(docker node ls --filter node.label=observability=true --format '{{.ID}}')
 local_node=$(docker info --format '{{.Swarm.NodeID}}')
 [[ "$node" == "$local_node" ]] || { echo "$OBS_NODE_ERROR" >&2; exit 1; }
 docker stack config -c compose.swarm.yml >/dev/null
-docker stack deploy --detach=false --with-registry-auth --resolve-image changed -c compose.swarm.yml observability
+# Korrigierte Hersteller-Images werden unter demselben Tag neu gebaut.
+# Den aktuellen Digest bei jedem Deployment auflösen, damit kein veraltetes Image bestehen bleibt.
+docker stack deploy --detach=false --with-registry-auth --resolve-image always -c compose.swarm.yml observability
 for service in $(docker stack services observability --format '{{.Name}}'); do
   state=$(docker service inspect "$service" --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}')
   case "$state" in ''|completed) ;; *) echo "$OBS_DEPLOY_ERROR $service: $state" >&2; exit 1 ;; esac

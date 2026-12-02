@@ -119,8 +119,23 @@ jobs:
           python infrastructure/observability/test-query-classification-integration.py
       - name: PostgreSQL-Wiederherstellung prüfen
         run: python infrastructure/observability/test-postgres-integration.py
+      - name: Build-Cache vor der Wiederherstellungsprüfung freigeben
+        run: |
+          df -h .
+          docker buildx prune --all --force
+          docker builder prune --all --force
+          df -h .
       - name: Wiederherstellung aus S3 prüfen
-        run: python infrastructure/observability/test-storage-integration.py
+        run: |
+          set -o pipefail
+          python -u infrastructure/observability/test-storage-integration.py 2>&1 | tee storage-integration.log
+      - name: Protokoll der Wiederherstellungsprüfung sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storage-integration-log
+          path: storage-integration.log
+          if-no-files-found: ignore
 
       - name: Bei der Image-Registry anmelden
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'

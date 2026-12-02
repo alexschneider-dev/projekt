@@ -1,11 +1,15 @@
 import sys
 from pathlib import Path
 import json
+import hashlib
 import os
 import subprocess
+import sqlite3
+import shutil
+import tarfile
 import tempfile
 import time
-import yaml
+import uuid
 
 
 sys.path.insert(
@@ -20,16 +24,62 @@ from messages import ERRORS
 
 
 HERE = Path(__file__).resolve().parent
-PROJECT = "projekt-storage-test"
+PROJECT = "projekt-storage-test-" + uuid.uuid4().hex[:8]
 PYTHON_IMAGE = "ghcr.io/alexschneider-dev/projekt-python:3.13.18-projekt.1"
 
 
-def command(*args):
-    return subprocess.check_output(
-        args,
-        text=True,
-        stderr=subprocess.PIPE,
-    ).strip()
+def verify_and_extract_backup(source, downloaded, destination):
+    # Große Plugin-Archive schrittweise prüfen, statt sie vollständig in den Speicher zu laden.
+    print("Start: Archiv-Prüfsummen schrittweise berechnen.", flush=True)
+    with open(source, "rb") as original, open(downloaded, "rb") as restored:
+        if hashlib.file_digest(original, "sha256").digest() != hashlib.file_digest(restored, "sha256").digest():
+            raise AssertionError(ERRORS["GRAFANA_ARCHIVE_CHECKSUM"])
+
+    print("Erfolgreich: Prüfsummen stimmen überein. Start: Freien Speicherplatz prüfen.", flush=True)
+    destination = Path(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(downloaded, "r|gz") as archive:
+        required = sum(((member.size + 4095) // 4096) * 4096 + 4096 for member in archive)
+    free = shutil.disk_usage(destination).free
+    reserve = 512 * 1024 * 1024
+    print(f"Archiv entpacken: benötigt={required} Bytes, frei={free} Bytes, Reserve={reserve} Bytes.", flush=True)
+    if required + reserve > free:
+        raise RuntimeError(ERRORS["GRAFANA_RESTORE_DISK_SPACE"])
+
+    print("Start: Grafana-Archiv entpacken.", flush=True)
+    with tarfile.open(downloaded, "r|gz") as archive:
+        archive.extractall(destination, filter="data")
+    print("Erfolgreich: Archiv entpackt. Start: SQLite-Integrität prüfen.", flush=True)
+    with sqlite3.connect(Path(destination) / "grafana.db") as database:
+        if database.execute("PRAGMA integrity_check").fetchone() != ("ok",):
+            raise AssertionError(ERRORS["GRAFANA_DATABASE_INTEGRITY"])
+    print("Erfolgreich: Wiederhergestellte SQLite-Datenbank ist integer.", flush=True)
+
+
+def command(*args, timeout=180, include_stderr=False, stream=False):
+    if stream:
+        subprocess.run(args, text=True, check=True, timeout=timeout)
+        return ""
+
+    result = subprocess.run(args, text=True, capture_output=True, timeout=timeout)
+    if result.returncode:
+        raise subprocess.CalledProcessError(
+            result.returncode,
+            args,
+            output=result.stdout,
+            stderr=result.stderr,
+        )
+    return (result.stdout + result.stderr if include_stderr else result.stdout).strip()
+
+
+def report_failure(error):
+    print(ERRORS["STORAGE_TEST_FAILURE"].format(error=error), flush=True)
+    for name in ("stdout", "stderr"):
+        output = getattr(error, name, None)
+        if output:
+            if isinstance(output, bytes):
+                output = output.decode(errors="replace")
+            print(f"{name}:\n{output[-16000:]}", flush=True)
 
 
 def cleanup_test_files(root):
@@ -58,6 +108,8 @@ def cleanup_test_files(root):
 
 
 def main():
+    import yaml
+
     with tempfile.TemporaryDirectory(
         prefix=".storage-test-",
         dir=HERE,
@@ -104,7 +156,11 @@ def main():
         services = {
             "s3": {
                 "image": "motoserver/moto:5.1.15",
-                "volumes": [f"{root}:/test"],
+                "volumes": [
+                    f"{root}:/test",
+                    f"{Path(__file__).resolve()}:/storage-test.py:ro",
+                    f"{HERE}/errors/messages.py:/errors/messages.py:ro",
+                ],
             }
         }
         for name, folder in [
@@ -176,7 +232,7 @@ def main():
         compose = root / "compose.yml"
         compose.write_text(yaml.safe_dump({"services": services}))
 
-        def dc(*args):
+        def dc(*args, **kwargs):
             return command(
                 "docker",
                 "compose",
@@ -185,16 +241,20 @@ def main():
                 "-f",
                 str(compose),
                 *args,
+                **kwargs,
             )
 
-        def remote(code):
+        def remote(code, timeout=30, stream=False):
             return dc(
                 "exec",
                 "-T",
                 "s3",
                 "python",
+                "-u",
                 "-c",
                 code,
+                timeout=timeout,
+                stream=stream,
             )
 
         def request(
@@ -224,6 +284,7 @@ def main():
                     time.sleep(3)
 
         try:
+            print("Start: Isolierte S3-, Prometheus- und Tempo-Wiederherstellung.", flush=True)
             dc(
                 "up",
                 "-d",
@@ -367,6 +428,7 @@ def main():
             print(
                 "Erfolgreich: Tempo-Trace nach Containerwechsel aus S3 wiederhergestellt."
             )
+            print("Start: Auf Grafana-Bereitschaft warten.", flush=True)
             retry(lambda: request("http://grafana:3000/api/health"))
 
             def grafana_api(
@@ -389,16 +451,20 @@ def main():
                     }
                 }
             ).encode()
+            print("Start: Grafana-Testdashboard anlegen.", flush=True)
             grafana_api(
                 "grafana",
                 "/api/dashboards/db",
                 dashboard,
             )
             (root / "snapshot").mkdir()
+            print("Start: Grafana-SQLite-Snapshot und Plugin-Archiv (Zeitlimit 180 s).", flush=True)
             command(
                 "docker",
                 "run",
                 "--rm",
+                "--name",
+                PROJECT + "-snapshot",
                 "--network",
                 "none",
                 "--user",
@@ -416,9 +482,28 @@ def main():
                 "/snapshot.py",
                 prod["grafana"]["image"],
             )
+            archive_size = (root / "snapshot/grafana.tar.gz").stat().st_size
+            s3_client = "import boto3; from botocore.config import Config; from boto3.s3.transfer import TransferConfig; s=boto3.client('s3',endpoint_url='http://localhost:5000',aws_access_key_id='test',aws_secret_access_key='test',config=Config(connect_timeout=5,read_timeout=30,retries={'max_attempts':2})); transfer=TransferConfig(use_threads=False); "
+            print(f"Start: Grafana-Archiv nach S3 hochladen ({archive_size} Bytes, Zeitlimit 180 s).", flush=True)
             remote(
-                "import boto3,hashlib,tarfile,sqlite3; from pathlib import Path; s=boto3.client('s3',endpoint_url='http://localhost:5000',aws_access_key_id='test',aws_secret_access_key='test'); s.upload_file('/test/snapshot/grafana.tar.gz','monitoring-test','projekt/production/grafana-backups/daily/test.tar.gz'); s.download_file('monitoring-test','projekt/production/grafana-backups/daily/test.tar.gz','/test/download.tar.gz'); assert hashlib.sha256(Path('/test/download.tar.gz').read_bytes()).digest()==hashlib.sha256(Path('/test/snapshot/grafana.tar.gz').read_bytes()).digest(); t=tarfile.open('/test/download.tar.gz'); t.extractall('/test/restore',filter='data'); assert sqlite3.connect('/test/restore/grafana.db').execute('PRAGMA integrity_check').fetchone()==('ok',)"
+                s3_client + "s.upload_file('/test/snapshot/grafana.tar.gz','monitoring-test','projekt/production/grafana-backups/daily/test.tar.gz',Config=transfer)",
+                timeout=180,
             )
+            print("Erfolgreich: Grafana-Archiv hochgeladen. Start: S3-Download (Zeitlimit 180 s).", flush=True)
+            remote(
+                s3_client + "s.download_file('monitoring-test','projekt/production/grafana-backups/daily/test.tar.gz','/test/download.tar.gz',Config=transfer)",
+                timeout=180,
+            )
+            print(
+                "Erfolgreich: Grafana-Archiv heruntergeladen. Start: Prüfsumme, Entpacken und SQLite-Prüfung (Zeitlimit 180 s).",
+                flush=True,
+            )
+            remote(
+                "import runpy; runpy.run_path('/storage-test.py')['verify_and_extract_backup']('/test/snapshot/grafana.tar.gz','/test/download.tar.gz','/test/restore')",
+                timeout=180,
+                stream=True,
+            )
+            print("Start: Wiederhergestelltes Grafana und gespeichertes Dashboard prüfen.", flush=True)
             dc(
                 "up",
                 "-d",
@@ -436,23 +521,34 @@ def main():
                 "Erfolgreich: Grafana-Sicherung hochgeladen, zurückgelesen und mit Dashboard wiederhergestellt."
             )
 
-        except BaseException:
-            print(
-                dc(
-                    "logs",
-                    "--tail",
-                    "40",
-                )
-            )
+        except BaseException as error:
+            # Den ursprünglichen Fehler vor Diagnose und Bereinigung ausgeben.
+            report_failure(error)
+            try:
+                print(dc("ps", "--all", timeout=20), flush=True)
+                print(dc("logs", "--tail", "40", timeout=20, include_stderr=True), flush=True)
+            except Exception as diagnostic_error:
+                report_failure(diagnostic_error)
             raise
         finally:
-            dc(
-                "down",
-                "--volumes",
-                "--remove-orphans",
-            )
-            cleanup_test_files(root)
-            print("Erfolgreich: Temporäre Testdateien bereinigt.")
+            failed = sys.exc_info()[0] is not None
+            print("Start: Isolierte Testumgebung bereinigen.", flush=True)
+            try:
+                # Ein beendeter Docker-Client stoppt seinen Container nicht automatisch.
+                command("docker", "rm", "-f", PROJECT + "-snapshot", timeout=20)
+            except subprocess.CalledProcessError as error:
+                if "No such container" not in (error.stderr or ""):
+                    report_failure(error)
+            except Exception as error:
+                report_failure(error)
+            try:
+                dc("down", "--volumes", "--remove-orphans", timeout=60)
+                cleanup_test_files(root)
+                print("Erfolgreich: Temporäre Testdateien bereinigt.", flush=True)
+            except Exception as cleanup_error:
+                report_failure(cleanup_error)
+                if not failed:
+                    raise
 
 
 if __name__ == "__main__":

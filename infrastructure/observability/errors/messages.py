@@ -1,4 +1,8 @@
 ERRORS = {
+    "GRAFANA_RESTORE_DISK_SPACE": "Zu wenig Speicherplatz für die Grafana-Wiederherstellung; Abbruch zum Schutz des CI-Runners.",
+    "GRAFANA_ARCHIVE_CHECKSUM": "Die Prüfsumme des heruntergeladenen Grafana-Archivs stimmt nicht überein.",
+    "GRAFANA_DATABASE_INTEGRITY": "Die Integritätsprüfung der wiederhergestellten Grafana-Datenbank ist fehlgeschlagen.",
+    "STORAGE_TEST_FAILURE": "Storage-Integrationstest fehlgeschlagen: {error}",
     "GRAFANA_TEST_START": "Die lokale Grafana-Testinstanz wurde nicht rechtzeitig bereit.",
     "POSTGRES_DUMP": "Der vollständige PostgreSQL-Dump ist fehlgeschlagen; es wurde nichts hochgeladen.",
     "POSTGRES_EMPTY": "Der PostgreSQL-Dump ist leer; es wurde nichts hochgeladen.",
