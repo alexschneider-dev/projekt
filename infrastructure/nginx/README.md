@@ -50,3 +50,21 @@ Prüfung ersetzt. Die Stellensuche-Session reicht nicht aus.
 Der Entwicklungsproxy ordnet `/__nextjs_original-stack-frames` und die
 Overlay-Schriften unter `/__nextjs_font/` anhand des Referers der jeweiligen App zu.
 Diese Debug-Weiterleitungen existieren nicht in Produktion.
+
+## Berechtigungen bestehender Cache-Volumes
+
+Vor dem Start der Worker stellt `start.sh` sicher, dass reguläre Dateien und
+Verzeichnisse unter `/var/cache/nginx` dem Nginx-Benutzer des aktuellen Images
+gehören. Es ergänzt die benötigten Eigentümerrechte, erhält bestehende Inhalte
+und folgt keinen symbolischen Links. `exec` übergibt anschließend an Nginx;
+das bestehende Stoppsignal und die Update-Strategie bleiben wirksam.
+
+Der Releaseworkflow prüft alte Eigentümer, schreibgeschützte Cache-Einträge,
+externe Linkziele und wiederholte Starts in einem isolierten Container. Lokal:
+
+```bash
+NGINX_TEST_IMAGE=projekt-nginx-check:local bash infrastructure/nginx/testing/cache-permissions.sh
+```
+
+Die Korrektur wird durch einen neuen Nginx-Image-Release wirksam. Sie repariert
+Cache-Schreibrechte, jedoch keine Verbindungsfehler zu internen App-Proxys.

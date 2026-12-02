@@ -18,6 +18,8 @@ COPY default.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80 443
 
+COPY start.sh /usr/local/bin/nginx-start.sh
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/nginx-start.sh"]
 CMD ["/usr/sbin/nginx", "-g", "daemon off;"]
 COPY marketplace.inc stellensuche.inc /etc/nginx/
 

@@ -225,6 +225,7 @@ services:
         max-file: "3"
     deploy:
       replicas: 1
+      endpoint_mode: dnsrr
       update_config:
         order: start-first
         failure_action: rollback
@@ -248,6 +249,7 @@ services:
         max-file: "3"
     deploy:
       replicas: 1
+      endpoint_mode: dnsrr
       update_config:
         order: start-first
         failure_action: rollback

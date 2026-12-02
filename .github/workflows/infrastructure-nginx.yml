@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "1.12"
+        description: "1.13"
         required: true
         type: string
       deploy:
@@ -65,6 +65,11 @@ jobs:
             ghcr.io/alexschneider-dev/nginx-projekt:${{ github.sha }}
           cache-from: type=gha,scope=nginx-projekt
           cache-to: type=gha,mode=max,scope=nginx-projekt
+
+      - name: Bestehende Cache-Berechtigungen prüfen
+        env:
+          NGINX_TEST_IMAGE: ghcr.io/alexschneider-dev/nginx-projekt:${{ github.sha }}
+        run: bash infrastructure/nginx/testing/cache-permissions.sh
 
       - name: Proxy-Zugriff und Verbindungsabbrüche prüfen
         env:
