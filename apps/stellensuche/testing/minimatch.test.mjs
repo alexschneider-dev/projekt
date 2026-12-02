@@ -70,7 +70,7 @@ test("Lockdatei verwendet die echte korrigierte minimatch-Version", () => {
   const modern = lock.packages["node_modules/minimatch-modern"];
 
   assert.equal(modern.name, "minimatch");
-  assert.equal(modern.version, "11.0.4");
+  assert.equal(modern.version, "11.0.10");
   for (const [path, entry] of Object.entries(lock.packages)) {
     if (path.endsWith("node_modules/minimatch")) {
       assert.equal(entry.name, "minimatch-compat", path);

@@ -94,7 +94,8 @@
     "prisma": "$prisma",
     "@prisma/client": "$@prisma/client",
     "dotenv": "$dotenv",
-    "picomatch": "$picomatch"
+    "picomatch": "$picomatch",
+    "ws": "8.23.1"
   },
   "workspaces": [
     "services/websocket"
