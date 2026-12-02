@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "1.03"
+        description: "1.04"
         required: true
         type: string
       deploy:
         description: Nach dem Build den vorbereiteten WebSocket-Dienst bereitstellen
         required: true
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
