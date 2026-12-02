@@ -19,7 +19,7 @@ for (const [file, service] of Object.entries(callers)) {
     const workflow = read(`.github/workflows/${file}`);
 
     assert.equal(workflow.on.workflow_dispatch.inputs.deploy.type, "boolean");
-    assert.equal(workflow.on.workflow_dispatch.inputs.deploy.default, service !== "marketplace-websocket");
+    assert.equal(workflow.on.workflow_dispatch.inputs.deploy.default, true);
 
     const build = workflow.jobs.build.steps;
 
