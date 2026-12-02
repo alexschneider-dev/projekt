@@ -32,6 +32,13 @@ Anweisungen des Nutzers haben Vorrang.
   Fehlertexte, Kommentare, Dokumentation und die Kommunikation mit dem Nutzer.
 - Technische Bezeichner, API-Namen und vorgegebene Begriffe von Bibliotheken
   unverändert lassen, wenn sie für die technische Kompatibilität nötig sind.
+- Die eigenen Nachrichten des Nutzers nebenbei sprachlich korrigieren, damit er
+  sein Deutsch verbessert. Diese Präferenz gilt für alle Chats zu diesem Projekt.
+  Bei sprachlichen Fehlern eine kurze, natürlich formulierte Korrektur ergänzen,
+  ohne die Bedeutung zu verändern. Bei Bedarf eine knappe Erklärung hinzufügen.
+  Korrekte Nachrichten nicht unnötig umformulieren; zitierte Logs, Code und
+  fremde Texte nicht als Sprachfehler des Nutzers behandeln. Die eigentliche
+  Aufgabe weiterhin bearbeiten und durch die Sprachhilfe nicht unterbrechen.
 
 ## Benennung
 
