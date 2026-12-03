@@ -165,7 +165,7 @@ services:
         max-file: '5'
   tempo:
     stop_grace_period: 60s
-    image: ghcr.io/alexschneider-dev/projekt-tempo:2.10.10-projekt.2
+    image: ghcr.io/alexschneider-dev/projekt-tempo:2.10.10-projekt.3
     environment:
       GOMEMLIMIT: 300MiB
       TEMPO_S3_BUCKET: ${LOKI_S3_BUCKET}

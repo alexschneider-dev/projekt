@@ -3,7 +3,7 @@ version: "3.9"
 # Separater Stack: Die bestehenden Service-Deployments verwalten seine Images nicht.
 services:
   edge:
-    image: ${EDGE_IMAGE:-haproxy:3.2-alpine@sha256:5893840576071e6217cd52ebdcc14f454c6f7a631056fa6f4e0f40d3cac4215b}
+    image: ${EDGE_IMAGE:-ghcr.io/alexschneider-dev/projekt-haproxy:3.2.27-projekt.2}
     logging:
       driver: json-file
       options:

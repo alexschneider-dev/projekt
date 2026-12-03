@@ -117,7 +117,7 @@ bereitgestellt werden. Erst der folgende Live-Audit prüft den neuen Stand.
 Der Stack-Konfigurationsworkflow bewahrt die bestehenden Edge- und Redis-Images;
 diese beiden Dienste benötigen nach erfolgreichem Build ein gezieltes
 Image-Update. Für Redis gibt es den unten beschriebenen Workflow; Edge wird
-weiterhin manuell aktualisiert. Die Images heißen `projekt-haproxy:3.2.27-projekt.1` und
+weiterhin manuell aktualisiert. Die Images heißen `projekt-haproxy:3.2.27-projekt.2` und
 `projekt-redis:7.4.12-projekt.1` unter `ghcr.io/alexschneider-dev/`.
 
 ## Lokale Prüfungen
@@ -188,7 +188,7 @@ Nach dem Commit und Push nacheinander bereitstellen:
    internen Proxys mit; Stellensuche aktualisiert außerdem den Importdienst.
 4. „Infrastruktur – Observability“ mit `deploy: true` ausführen.
 5. Edge auf den neu veröffentlichten Digest von
-   `ghcr.io/alexschneider-dev/projekt-haproxy:3.2.27-projekt.1` aktualisieren.
+   `ghcr.io/alexschneider-dev/projekt-haproxy:3.2.27-projekt.2` aktualisieren.
 6. „Gemeinsam – Sicherheitsprüfung“ ausführen. Maßgeblich sind die tatsächlich
    laufenden Digests. Bei unveränderten Tags insbesondere cAdvisor und den
    Python-Swarm-Exporter kontrollieren und nötigenfalls nach einem erneuten
@@ -196,3 +196,35 @@ Nach dem Commit und Push nacheinander bereitstellen:
 
 Ein bestandener npm-Audit prüft nur JavaScript-Abhängigkeiten; die Systempakete
 werden separat durch die strengen Image-Prüfungen kontrolliert.
+
+### Tempo-Collector und Edge-OpenSSL aktualisieren
+
+Tempo `2.10.10-projekt.3` aktualisiert die Collector-Module `configgrpc` und
+`confighttp` auf `v1.71.0` gegen `GHSA-vf52-ppm4-c35w`. Dazu werden der
+OTLP-Receiver auf `v0.165.0` sowie OTTL und der Filterprozessor auf `v0.163.0`
+aktualisiert. Der lokale Kompatibilitätspatch passt Tempos Zugriff auf
+`Protocols.HTTP` an und erhält die HTTP-Metadaten für die Authentifizierung.
+Der Build prüft zusätzlich das Receiver-Paket; der isolierte Laufzeittest
+schreibt und liest einen Trace. Edge erhält die neue
+Image-Version `3.2.27-projekt.2`, damit die bereits vorgeschriebenen
+OpenSSL-Pakete ab `3.5.10-r0` eindeutig neu bereitgestellt werden.
+
+1. Änderungen committen und pushen; „Infrastruktur – Sicherheitsimages bauen“
+   auf `main` ausführen. Die Images werden erst nach Funktions- und
+   Sicherheitsprüfung veröffentlicht.
+2. „Infrastruktur – Observability“ mit `deploy: true` ausführen.
+3. Auf dem Server das geprüfte Edge-Image bereitstellen:
+
+   ```bash
+   sudo docker pull ghcr.io/alexschneider-dev/projekt-haproxy:3.2.27-projekt.2
+   sudo docker service update --with-registry-auth \
+     --image ghcr.io/alexschneider-dev/projekt-haproxy:3.2.27-projekt.2 \
+     projekt-edge_edge
+   ```
+
+4. „Gemeinsam – Sicherheitsprüfung“ erneut starten. Der Lauf erfasst die
+   aktuellen Produktions-Digests; ein erneuter Scan des alten Inventars reicht
+   nicht aus.
+
+App-Deployments behalten das laufende Edge-Image absichtlich bei. Der neue
+Compose-Standardwert ersetzt daher nicht Schritt 3 für bestehende Dienste.
