@@ -121,6 +121,9 @@ test("Observability verwendet die eigenen korrigierten Images aus der Build-Matr
   const services = read("infrastructure/observability/compose.swarm.yml").services;
   const images = read(".github/workflows/build-security-images.yml").jobs.build.strategy.matrix.include;
   const available = new Set(images.map(entry => entry.image));
+  const edge = read("production/compose.edge.yml").services.edge.image;
+  const defaultEdgeImage = edge.match(/^\$\{EDGE_IMAGE:-(.+)\}$/)?.[1];
+  assert.ok(available.has(defaultEdgeImage), "Edge verwendet ein geprüftes Image aus der Build-Matrix");
   for (const name of [
     "prometheus",
     "cadvisor",
