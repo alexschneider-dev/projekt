@@ -41,7 +41,7 @@ limits_config:
   query_timeout: 90s
   split_queries_by_interval: 0s
   max_query_series: 10000
-  retention_period: 0s
+  retention_period: 168h
   retention_stream:
   - selector: '{log_type="security"}'
     priority: 1
