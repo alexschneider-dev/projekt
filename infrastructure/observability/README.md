@@ -484,12 +484,42 @@ Alle Objekte liegen unter dem eigenen Präfix `projekt/production/`:
 
 | Daten | Aufbewahrung / Pfad |
 | --- | --- |
-| Betriebslogs | unbegrenzt, `loki/` |
+| Betriebslogs | 7 Tage, `loki/` |
 | Security-Logs einschließlich Nginx-Fehler | 30 Tage, ebenfalls `loki/` |
 | Metriken | 730 Tage, `metrics/` über Thanos |
 | Traces | 90 Tage, `tempo/` |
 | PostgreSQL-Sicherungen | lokal 14 Tage, S3 unbegrenzt, `postgres/` |
 | Grafana-Sicherungen | 30 Kalendertage und 12 Kalendermonate, `grafana-backups/` |
+
+### Alte Loki-Logs bereinigen
+
+Die Aufbewahrung wird über `limits_config.retention_period: 168h` in `loki.yml`
+gesteuert. Die Stream-Regel für `log_type="security"` behält Vorrang und bewahrt
+diese Logs 30 Tage auf. Die Änderung über den oben beschriebenen Monitoring-Deploy
+bereitstellen; eine lokale Änderung allein verändert die laufende Instanz nicht.
+
+Der aktivierte Compactor entfernt abgelaufene Indexeinträge und anschließend die
+zugehörigen Objekte aus R2. Das betrifft auch bereits vorhandene, noch indizierte
+Logs: Loki 3.6.22 prüft das Alter der Chunks gegen die aktuell geltende Frist
+([Versionsquellcode](https://github.com/grafana/loki/blob/v3.6.22/pkg/compactor/retention/expiration.go)).
+Ein zusätzlicher manueller Löschauftrag ist dafür nicht nötig.
+Die Bereinigung erfolgt asynchron; der Speicherbedarf
+sinkt nicht unmittelbar beim Deployment. Das persistente Loki-Volume einschließlich
+`/loki/compactor` behalten, damit vorgemerkte Löschungen Neustarts überstehen.
+Keine einzelnen Loki-Objekte im Bucket und keine pauschale R2-Lifecycle-Regel für
+den gesamten Bucket löschen beziehungsweise einrichten: Metriken, Traces und
+Sicherungen verwenden eigene Aufbewahrungsregeln.
+
+Nach dem Deployment den Dienst und die Bereinigung auf dem Server prüfen:
+
+```sh
+sudo docker service ps observability_loki --no-trunc
+sudo docker service logs --since 2h --tail 200 observability_loki
+```
+
+Compactor-Fehler und verweigerte S3-Löschzugriffe zuerst beheben. Den Speicherbedarf
+unter `projekt/production/loki/` vor und nach der Bereinigung vergleichen; die
+Bucket-Gesamtgröße allein unterscheidet Logs nicht von anderen Datenarten.
 
 Nginx-Betriebslogs enthalten normalisierte Pfade ohne Querystring und Client-IP;
 Pfade selbst können fachliche Kennungen enthalten. Andere Docker-Logs werden
