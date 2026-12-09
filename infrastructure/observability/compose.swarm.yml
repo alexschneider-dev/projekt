@@ -50,6 +50,59 @@ services:
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO}
       GF_AUTH_PROXY_WHITELIST: 10.254.0.0/24
       GF_USERS_DEFAULT_LANGUAGE: de-DE
+      GF_TIME_PICKER_QUICK_RANGES: >-
+        [
+          {
+            "from": "now-5m",
+            "to": "now",
+            "display": "Letzte 5 Minuten"
+          },
+          {
+            "from": "now-15m",
+            "to": "now",
+            "display": "Letzte 15 Minuten"
+          },
+          {
+            "from": "now-30m",
+            "to": "now",
+            "display": "Letzte 30 Minuten"
+          },
+          {
+            "from": "now-1h",
+            "to": "now",
+            "display": "Letzte Stunde"
+          },
+          {
+            "from": "now-3h",
+            "to": "now",
+            "display": "Letzte 3 Stunden"
+          },
+          {
+            "from": "now-6h",
+            "to": "now",
+            "display": "Letzte 6 Stunden"
+          },
+          {
+            "from": "now-12h",
+            "to": "now",
+            "display": "Letzte 12 Stunden"
+          },
+          {
+            "from": "now-24h",
+            "to": "now",
+            "display": "Letzte 24 Stunden"
+          },
+          {
+            "from": "now-2d",
+            "to": "now",
+            "display": "Letzte 2 Tage"
+          },
+          {
+            "from": "now-7d",
+            "to": "now",
+            "display": "Letzte 7 Tage"
+          }
+        ]
     secrets:
     - grafana_admin_password
     - smtp_password
