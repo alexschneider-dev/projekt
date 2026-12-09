@@ -1,5 +1,7 @@
 export const ROUTES = {
   home: "/",
+  telemetryConfig: "/api/telemetry-config",
+  telemetryCollect: "/collect",
   statisticsSocket: "/socket.io",
   grafana: "/grafana/",
   observabilityAuth: "/api/observability/auth",
