@@ -45,7 +45,7 @@ limits_config:
   retention_stream:
   - selector: '{log_type="security"}'
     priority: 1
-    period: 720h
+    period: 168h
   max_query_lookback: 0s
   max_query_length: 744h
   ingestion_rate_mb: 4

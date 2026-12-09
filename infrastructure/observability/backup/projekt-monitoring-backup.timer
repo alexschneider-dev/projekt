@@ -1,5 +1,5 @@
 [Unit]
-Description=Tägliche Grafana-Sicherung (30 Tages- und 12 Monatskopien)
+Description=Tägliche Grafana-Sicherung (7 Tageskopien)
 
 [Timer]
 OnCalendar=*-*-* 03:00:00 Europe/Berlin

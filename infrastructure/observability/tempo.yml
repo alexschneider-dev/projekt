@@ -27,7 +27,7 @@ querier:
     frontend_address: 127.0.0.1:9095
 compactor:
   compaction:
-    block_retention: 2160h
+    block_retention: 168h
     compacted_block_retention: 2h
 storage:
   trace:

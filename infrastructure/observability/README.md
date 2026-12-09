@@ -485,17 +485,17 @@ Alle Objekte liegen unter dem eigenen Präfix `projekt/production/`:
 | Daten | Aufbewahrung / Pfad |
 | --- | --- |
 | Betriebslogs | 7 Tage, `loki/` |
-| Security-Logs einschließlich Nginx-Fehler | 30 Tage, ebenfalls `loki/` |
-| Metriken | 730 Tage, `metrics/` über Thanos |
-| Traces | 90 Tage, `tempo/` |
+| Security-Logs einschließlich Nginx-Fehler | 7 Tage, ebenfalls `loki/` |
+| Metriken | 7 Tage, `metrics/` über Thanos |
+| Traces | 7 Tage, `tempo/` |
 | PostgreSQL-Sicherungen | lokal 14 Tage, S3 unbegrenzt, `postgres/` |
-| Grafana-Sicherungen | 30 Kalendertage und 12 Kalendermonate, `grafana-backups/` |
+| Grafana-Sicherungen | 7 Kalendertage, `grafana-backups/` |
 
 ### Alte Loki-Logs bereinigen
 
 Die Aufbewahrung wird über `limits_config.retention_period: 168h` in `loki.yml`
 gesteuert. Die Stream-Regel für `log_type="security"` behält Vorrang und bewahrt
-diese Logs 30 Tage auf. Die Änderung über den oben beschriebenen Monitoring-Deploy
+diese Logs ebenfalls 7 Tage auf. Die Änderung über den oben beschriebenen Monitoring-Deploy
 bereitstellen; eine lokale Änderung allein verändert die laufende Instanz nicht.
 
 Der aktivierte Compactor entfernt abgelaufene Indexeinträge und anschließend die
@@ -527,7 +527,7 @@ unverändert gesammelt. Für neue Dienste und zusätzliche Logfelder deren Inhal
 und Aufbewahrung prüfen. Der allgemeine Fehlerhandler protokolliert keine rohen
 Exception-Objekte. Der Collector lässt nur ausgewählte Span-Attribute passieren.
 
-Prometheus hält lokal höchstens 15 Tage / 10 GB; das ist ein Retentionsziel, kein
+Prometheus hält lokal höchstens 7 Tage / 10 GB; das ist ein Retentionsziel, kein
 hartes Gesamtlimit für WAL und Arbeitsdateien. Loki-WAL, Tempo-WAL, Alloy-Queues,
 Thanos-Caches und Docker-Logs benötigen ebenfalls freien Plattenplatz.
 Anwendungs-, Edge- und Monitoring-Container rotieren ihre Docker-Logs bei
@@ -537,6 +537,14 @@ Bucket-Lifecycle-Regeln dürfen die genannten Präfixe nicht vorzeitig entfernen
 Die Grafana-Sicherung erstellt eine konsistente SQLite-Kopie, prüft deren Integrität,
 lädt das Archiv hoch und verifiziert einen vollständigen Download per SHA-256.
 Erst danach werden ausschließlich eigene abgelaufene Archivnamen gelöscht.
+Behalten werden der aktuelle UTC-Kalendertag und die sechs vorherigen Tage.
+Neue Monatskopien werden nicht mehr erstellt; vorhandene Monatskopien werden
+nach der nächsten erfolgreich verifizierten Tageskopie entfernt. PostgreSQL-Sicherungen
+und deren Aufbewahrung bleiben davon unberührt.
+Nach dem Monitoring-Deployment kann die erste Sicherung samt Bereinigung manuell
+mit `sudo systemctl start projekt-monitoring-backup.service` gestartet werden.
+Metriken, Traces und Logs bereinigen ihre jeweiligen Compactor zeitversetzt;
+die sieben Tage sind keine sofortige oder harte Grenze für den belegten Speicher.
 Die Sicherung enthält Grafana-Datenbank, Plugins und Image-Metadaten; Secrets,
 private Einstellungen und Repository-Konfiguration separat sicher aufbewahren.
 
