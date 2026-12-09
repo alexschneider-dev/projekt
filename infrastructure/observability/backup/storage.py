@@ -365,7 +365,6 @@ def expired_keys(
     keys,
     today,
 ):
-    month_index = today.year * 12 + today.month - 1
     for key in keys:
         match = re.fullmatch(
             re.escape(PREFIX) + r"(daily|monthly)/(\d{4}-\d{2}(?:-\d{2})?)\.tar\.gz",
@@ -377,12 +376,13 @@ def expired_keys(
         try:
             if kind == "daily":
                 date = dt.date.fromisoformat(stamp)
-                expired = date < today - dt.timedelta(days=29)
+                expired = date < today - dt.timedelta(days=6)
             else:
                 if len(stamp) != 7:
                     continue
                 date = dt.date.fromisoformat(stamp + "-01")
-                expired = date.year * 12 + date.month - 1 < month_index - 11
+                # Monatskopien nach einer verifizierten Tageskopie vollständig ablösen.
+                expired = True
         except ValueError:
             continue
         if expired:
@@ -443,12 +443,6 @@ def backup():
             f"{PREFIX}daily/{today.isoformat()}.tar.gz",
         )
         objects = s3.objects(PREFIX)
-        monthly = f"{PREFIX}monthly/{today:%Y-%m}.tar.gz"
-        if monthly not in {o["Key"] for o in objects}:
-            s3.upload_verified(
-                archive,
-                monthly,
-            )
         for key in expired_keys(
             [o["Key"] for o in objects],
             today,

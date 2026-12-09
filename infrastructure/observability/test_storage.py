@@ -40,7 +40,8 @@ class StorageTests(unittest.TestCase):
             p + suffix
             for suffix in [
                 "daily/2026-09-27.tar.gz",
-                "daily/2026-09-28.tar.gz",
+                "daily/2026-10-20.tar.gz",
+                "daily/2026-10-21.tar.gz",
                 "daily/2026-10-27.tar.gz",
                 "daily/2026-10-28.tar.gz",
                 "monthly/2025-10.tar.gz",
@@ -53,7 +54,8 @@ class StorageTests(unittest.TestCase):
         ]
         keys += [
             "production/loki/daily/2020-01-01.tar.gz",
-            "production/postgres/2020-01-01.tar.gz",
+            "projekt/production/postgres/2020-01-01.tar.gz",
+            "projekt/production/loki/daily/2020-01-01.tar.gz",
             p + "daily/../2020-01-01.tar.gz",
         ]
         self.assertEqual(
@@ -69,7 +71,10 @@ class StorageTests(unittest.TestCase):
             ),
             [
                 p + "daily/2026-09-27.tar.gz",
+                p + "daily/2026-10-20.tar.gz",
                 p + "monthly/2025-10.tar.gz",
+                p + "monthly/2025-11.tar.gz",
+                p + "monthly/2026-10.tar.gz",
             ],
         )
 
