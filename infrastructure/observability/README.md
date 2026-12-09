@@ -491,6 +491,13 @@ Alle Objekte liegen unter dem eigenen Präfix `projekt/production/`:
 | PostgreSQL-Sicherungen | lokal 14 Tage, S3 unbegrenzt, `postgres/` |
 | Grafana-Sicherungen | 7 Kalendertage, `grafana-backups/` |
 
+Die Grafana-Dashboard-Schnellwahl bietet über `GF_TIME_PICKER_QUICK_RANGES`
+nur Zeiträume von fünf Minuten bis sieben Tagen an. Der Standard des
+Projekt-Dashboards bleibt die letzte Stunde. Manuelle Datumseingaben und
+Zeitparameter in URLs bleiben möglich; diese Auswahl ist keine harte Abfragegrenze.
+Die Konfiguration gilt für die Dashboard-Schnellwahl, nicht als globale Sperre
+für andere Grafana-Ansichten wie Explore.
+
 ### Alte Loki-Logs bereinigen
 
 Die Aufbewahrung wird über `limits_config.retention_period: 168h` in `loki.yml`
