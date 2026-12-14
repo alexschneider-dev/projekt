@@ -184,7 +184,7 @@ test("WebSocket-Release prüft Workspace-Laufzeit und Sicherheitsbefund vor der 
   assert.equal(steps[audit]["continue-on-error"], undefined);
 });
 
-test("Redis wird nach strengem Audit ausschließlich mit demselben Digest bereitgestellt", () => {
+test("Redis wird nach Audit im Berichtsmodus ausschließlich mit demselben Digest bereitgestellt", () => {
   const workflow = read(".github/workflows/infrastructure-redis.yml");
   const audit = workflow.jobs.audit;
   const resolve = audit.steps.find(step => step.id === "image");
@@ -194,7 +194,8 @@ test("Redis wird nach strengem Audit ausschließlich mit demselben Digest bereit
   assert.match(resolve.run, /docker pull "\$image"/);
   assert.match(resolve.run, /RepoDigests 0/);
   assert.equal(scan.with.image, "${{ steps.image.outputs.image }}");
-  assert.equal(scan.with["report-only"], undefined);
+  assert.equal(scan.with["report-only"], "true");
+  assert.equal(scan["continue-on-error"], undefined);
   assert.equal(workflow.jobs.deploy.needs, "audit");
   assert.equal(workflow.jobs.deploy.with.service, "redis");
   assert.equal(workflow.jobs.deploy.with.version, "${{ needs.audit.outputs.digest }}");
