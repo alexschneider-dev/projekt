@@ -5,6 +5,8 @@ Infrastruktur. Alle Bereiche werden in einem Git-Repository versioniert.
 
 ```text
 apps/
+  lagerverwaltung-angular/  Angular-Frontend für die Lagerverwaltung
+  bestellungen-nuxt/        Vue-Frontend mit Nuxt für die Bestellverwaltung
   lagerverwaltung/         Lokale Spring-Boot-API mit Java 21, Kafka und Redis
   bestellungen/            Lokale NestJS-API mit Kafka-Worker, Prisma und Redis
   shared/                  Gemeinsame HTTP-, Validierungs- und Mutation-Hilfsfunktionen
@@ -18,6 +20,43 @@ infrastructure/
 production/                Zentrale Bereitstellung und Betriebsparameter
 docs/                     Übergreifende Entwicklungs- und Betriebsanleitungen
 ```
+
+## Lokale Frontends
+
+Die Browseranwendungen laufen ausschließlich lokal über den gemeinsamen Nginx.
+Zuerst das jeweilige Backend starten. Ein laufendes Backend kann beim Wechsel
+des Frontend-Profils weiterlaufen. Die Profile lassen sich unabhängig kombinieren.
+
+| Oberfläche | Backend starten | Frontend mit automatischem Neuladen | Statischer Test-Build |
+| --- | --- | --- | --- |
+| [Lager](https://localhost/lager/) | `npm run test:betrieb:lagerverwaltung` | `npm run dev:lagerverwaltung-angular` | `npm run test:betrieb:lagerverwaltung-angular` |
+| [Bestellungen](https://localhost/auftraege/) | `npm run test:betrieb:bestellungen` | `npm run dev:bestellungen-nuxt` | `npm run test:betrieb:bestellungen-nuxt` |
+
+Für das Lager den Benutzer `lager` und `LAGER_API_PASSWORT` aus
+`apps/lagerverwaltung/.env.local` verwenden. Angular hält den Zugang nur im
+Arbeitsspeicher. Nach einem Neuladen ist eine erneute Anmeldung erforderlich.
+Weniger als fünf Einheiten gelten als niedriger Bestand. Die Bestellverwaltung
+ist lokal ohne Anmeldung erreichbar. Beide Oberflächen laden die gesamten
+lokalen Listen und filtern sie im Browser. Offene Kafka-Vorgänge werden alle
+drei Sekunden aktualisiert. Eine Bestellung löst keine Lagerbuchung aus.
+
+`npm run stop:lagerverwaltung-angular` und `npm run stop:bestellungen-nuxt`
+stoppen die Frontends getrennt. Compose und Dockerfile liegen unter
+`infrastructure/frontend/`. Gemeinsame Stile liegen in `apps/shared/styles/`.
+
+### Verträge und Tests
+
+Die Frontends verwenden `openapi-fetch` mit generierten Typen aus der jeweiligen
+`openapi.json`. Nach API-Änderungen die laufenden lokalen Verträge mit
+`npm run api:lagerverwaltung-angular` und `npm run api:bestellungen-nuxt`
+neu einlesen. Angular verwendet den Generator wegen dessen TypeScript-5-Bindung
+über einen separaten npm-Aufruf. Die generierten Dateien gehören ins Repository.
+
+Die Browser-Tests erfordern Node.js 22.23, installierte Pakete und Chromium
+(bei Bedarf im betreffenden Frontend-Ordner `npx playwright install chromium`).
+Bei laufenden Diensten im Repository-Stamm `npm run test:lokal:lagerverwaltung-angular`
+und `npm run test:lokal:bestellungen-nuxt` ausführen. Jeder Lauf erzeugt
+einen bleibenden Testartikel mit Zugang beziehungsweise eine Testbestellung.
 
 ## Lokale Lagerverwaltung
 
@@ -60,7 +99,7 @@ npm ci
 npm run dev
 ```
 
-Die Befehle `npm run check` und `npm test` prüfen alle drei TypeScript-Anwendungen. `npm run build`
+`npm run check` prüft die TypeScript-Anwendungen und das gemeinsame Paket. `npm run build`
 baut standardmäßig den Marketplace. App-spezifische Befehle tragen den App-Namen. Der Hauptordner
 selbst benötigt keine installierten Node-Abhängigkeiten. Bei direkten Aufrufen
 von Werkzeugen wie `npx prisma` oder `npx playwright` zuerst in den
@@ -124,11 +163,11 @@ Die Stellensuche ist über `/stellensuche` erreichbar. [Betriebsintegration und 
 
 ### Anwendungen vom Repository-Hauptordner aus
 
-Jede Anwendung hat ihre eigene `package.json` und Lockdatei. `npm run dev`,
+Jede TypeScript-Anwendung hat ihre eigene `package.json` und Lockdatei. `npm run dev`,
 `npm run build` und `npm start` wählen den Marketplace. Für eine explizite Auswahl:
 `npm run dev:marketplace` oder `npm run dev:stellensuche`; entsprechend gibt es
 `build:APP`, `start:APP`, `check:APP` und `test:APP`.
-`npm run check` und `npm test` prüfen alle drei TypeScript-Anwendungen. Die vollständigen lokalen
+`npm test` prüft Stellensuche, Marketplace und die Bestell-API.
 Die Docker-Anwendungen werden aus dem Repository-Hauptverzeichnis jeweils in einem
 eigenen Terminal gestartet:
 

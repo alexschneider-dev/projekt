@@ -1,0 +1,53 @@
+<header>
+  <div class="wrap">
+    <div class="brand"><span class="mark"></span>Zentrale</div>
+    <nav aria-label="Anwendungen">
+      <a class="active" aria-current="page" href="/lager/">Lager</a>
+      <a href="/auftraege/">Bestellungen</a>
+    </nav>
+    @if (lager.angemeldet()) {
+      <button (click)="lager.abmelden()">Abmelden</button>
+    }
+  </div>
+</header>
+<main class="wrap">
+  @if (lager.angemeldet()) {
+    <router-outlet />
+  } @else {
+    <section class="login surface">
+      <div class="bild">
+        <svg viewBox="0 0 360 330" aria-hidden="true">
+          <defs>
+            <g id="paket" stroke="#14283b" stroke-width="2.4" stroke-linejoin="round">
+              <path d="M0 32 61 0l61 32-61 33Z" fill="#ffdfaa"/>
+              <path d="M0 32v70l61 33V65Z" fill="#f3b568"/>
+              <path d="M122 32v70l-61 33V65Z" fill="#da8346"/>
+              <path d="M22 20 83 53v25l15-8V45L37 12Z" fill="#fff2d6" stroke-width="1.5"/>
+              <path d="m10 72 26 14v20L10 92Z" fill="white" stroke="none"/>
+              <path d="m14 80 17 9m-17-4 12 6"/>
+            </g>
+          </defs>
+          <path d="m10 216 160-85 176 91-164 90Z" fill="#99cfbf"/>
+          <path d="m10 216 172 90 164-84v10l-164 90-172-91Z" fill="#599e90"/>
+          <use href="#paket" x="48" y="106"/>
+          <use href="#paket" x="181" y="106"/>
+          <use href="#paket" x="115" y="146"/>
+          <use href="#paket" x="115" y="44"/>
+          <circle cx="266" cy="82" r="32" fill="#006c61" stroke="#ddf3ec" stroke-width="5"/>
+          <path d="m252 82 10 10 19-21" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="zugang">
+        <p class="eyebrow">Lagerverwaltung</p>
+        <h1>Willkommen</h1>
+        <p class="muted">Melde dich an, um Bestände zu prüfen und Waren zu buchen.</p>
+        <form [formGroup]="login" (ngSubmit)="anmelden()">
+          <label>Benutzername<input formControlName="name" autocomplete="username" required maxlength="100"></label>
+          <label>Passwort<input formControlName="passwort" type="password" maxlength="256" autocomplete="current-password" required></label>
+          <button class="primary" [disabled]="wartet()">Anmelden</button>
+        </form>
+        @if (lager.problem()) { <p class="error" role="alert">{{ lager.problem() }}</p> }
+      </div>
+    </section>
+  }
+</main>

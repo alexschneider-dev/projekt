@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "../../shared/styles/verwaltung.css";
+
+.login { display: grid; grid-template-columns: 1fr 1.1fr; max-width: 860px; overflow: hidden; margin: 6vh auto }
+.bild { background: radial-gradient(#badfd4 1px, transparent 1px) 0 0/19px 19px, #def2eb; display: grid; place-items: center }
+.bild svg { width: 83% }
+.zugang { padding: clamp(24px, 5vw, 55px) }
+@media(max-width: 670px) {
+  .login { grid-template-columns: 1fr; margin-top: 0 }
+  .bild svg { width: 150px }
+}

@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -42,6 +43,16 @@ class LagerController {
         int delta = eingabe.richtung() == Richtung.ZUGANG ? eingabe.menge() : -eingabe.menge();
 
         return lager.buchen(eingabe.artikel(), delta);
+    }
+
+    @GetMapping("/bestand")
+    List<Buchungen.Bestand> bestaende() {
+        return lager.bestaende();
+    }
+
+    @GetMapping("/buchungen")
+    List<Buchung> historie() {
+        return lager.historie();
     }
 
     @GetMapping("/buchungen/{id}")

@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@import "../../shared/styles/verwaltung.css";
+
+:root { --accent: #354fb5; --tint: #eaf0ff }
+.mark { background: #99adff }
+nav a.active, nav a:hover { border-color: #99adff }
+summary { cursor: pointer; font-weight: 600 }
+summary::marker { color: #78889a }
+details small { display: block; font-family: monospace; margin-top: 6px }
