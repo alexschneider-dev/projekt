@@ -63,6 +63,13 @@ export class Bestellungen {
     if (this.cache.isOpen) this.cache.destroy();
   }
 
+  auflisten() {
+    return this.db.bestellung.findMany({
+      select,
+      orderBy: { erstelltAm: "desc" },
+    });
+  }
+
   erstellen(data: Eingabe) {
     return this.db.bestellung.create({
       data,
@@ -98,6 +105,12 @@ export class Bestellungen {
 @Controller("bestellungen/api/v1/orders")
 export class BestellController {
   constructor(private readonly service: Bestellungen) {}
+
+  @Get()
+  @ApiOkResponse(openApi(z.array(ausgabe)))
+  auflisten() {
+    return this.service.auflisten();
+  }
 
   @Post()
   @ApiBody(openApi(bestellung))

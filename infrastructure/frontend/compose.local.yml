@@ -1,0 +1,35 @@
+name: projekt-${APP}
+x-build: &build
+  context: ../../apps/${APP}
+  dockerfile: ../../infrastructure/frontend/Dockerfile
+  additional_contexts:
+    styles: ../../apps/shared/styles
+x-web: &web
+  init: true
+  networks:
+    nextjs_dev:
+      aliases: [ "${APP}" ]
+
+services:
+  dev:
+    <<: *web
+    profiles: [dev]
+    build:
+      <<: *build
+      target: dev
+    volumes:
+      - ../../apps/${APP}/src:/apps/frontend/src:ro
+      - ../../apps/shared/styles:/apps/shared/styles:ro
+  test:
+    <<: *web
+    profiles: [test]
+    build:
+      <<: *build
+      target: test
+      args:
+        PREFIX: ${PREFIX}
+        AUSGABE: ${AUSGABE}
+
+networks:
+  nextjs_dev:
+    external: true

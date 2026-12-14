@@ -3,20 +3,31 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nuxt dev --host 0.0.0.0",
-    "build": "nuxt build",
+    "dev": "nuxt dev --host 0.0.0.0 --port 4200",
+    "build": "nuxt generate",
     "check": "nuxt typecheck",
-    "api": "curl -fsS https://localhost/bestellungen/openapi.json -o openapi.json && openapi-typescript openapi.json -o src/api.d.ts"
+    "api": "curl -fsS https://localhost/bestellungen/openapi.json -o openapi.json && openapi-typescript openapi.json -o src/api.d.ts",
+    "audit:dependencies": "npm audit --package-lock-only --include=dev --audit-level=low",
+    "test:lokal": "node --test testing/*.test.mjs"
   },
   "dependencies": {
-    "openapi-fetch": "latest",
     "nuxt": "^4.7.1",
+    "openapi-fetch": "^0.17.0",
     "vue": "^3.5.0",
-    "vue-router": "latest"
+    "vue-router": "^5.7.1"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "openapi-typescript": "^7.13.0",
+    "playwright": "^1.64.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
-    "openapi-typescript": "latest",
-    "vue-tsc": "latest"
+    "vue-tsc": "^3.4.1"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "readdir-glob": {
+      "minimatch": "^11.0.13"
+    }
   }
 }

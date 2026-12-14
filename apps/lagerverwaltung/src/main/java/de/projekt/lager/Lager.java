@@ -3,6 +3,7 @@ package de.projekt.lager;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,6 +32,14 @@ class Lager {
         if (buchungen.aendern(artikel, delta) == 0) throw new Fehler.Fehlbestand();
 
         return buchungen.save(new Buchung(artikel, delta));
+    }
+
+    List<Buchungen.Bestand> bestaende() {
+        return buchungen.alleBestaende();
+    }
+
+    List<Buchung> historie() {
+        return buchungen.findAllByOrderByErstelltAmDesc();
     }
 
     long bestand(String artikel) {

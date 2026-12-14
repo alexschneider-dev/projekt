@@ -24,6 +24,16 @@ interface Buchungen extends JpaRepository<Buchung, UUID> {
     @Query(value = "SELECT menge FROM bestand WHERE artikel = :artikel", nativeQuery = true)
     Optional<Long> bestand(String artikel);
 
+    interface Bestand {
+        String getArtikel();
+        long getMenge();
+    }
+
+    @Query(value = "SELECT artikel, menge FROM bestand ORDER BY artikel", nativeQuery = true)
+    List<Bestand> alleBestaende();
+
+    List<Buchung> findAllByOrderByErstelltAmDesc();
+
     List<Buchung> findTop50ByGesendetAmIsNullOrderByErstelltAm();
 
     @Transactional

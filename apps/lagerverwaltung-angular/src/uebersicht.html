@@ -1,0 +1,94 @@
+<div class="line">
+  <div>
+    <p class="eyebrow">Lagerverwaltung</p>
+    <h1>{{ historie() ? "Buchungsverlauf" : "Lagerbestand" }}</h1>
+  </div>
+  <button class="secondary" (click)="lager.laden()">↻ Aktualisieren</button>
+</div>
+@if (lager.problem()) {
+  <p class="error" role="alert">{{ lager.problem() }}</p>
+}
+<div class="stats">
+  <article><span class="stat-icon">▤</span><div><small>Artikel</small><strong>{{ lager.bestand().length }}</strong></div></article>
+  <article><span class="stat-icon">∑</span><div><small>Einheiten</small><strong>{{ lager.gesamt() }}</strong></div></article>
+  <article><span class="stat-icon">↓</span><div><small>Unter 5 Stück</small><strong>{{ lager.knapp() }}</strong></div></article>
+</div>
+<div class="workspace">
+  <section class="surface">
+    <div class="tabs">
+      <a routerLink="/" [class.active]="!historie()">Bestand</a>
+      <a routerLink="/buchungen" [class.active]="historie()">Buchungen</a>
+    </div>
+    <div class="filters">
+      <input #query type="search" aria-label="Artikel suchen" placeholder="Artikel suchen" [value]="suche()" (input)="suche.set(query.value)">
+      <select #status aria-label="Status" [value]="filter()" (change)="filter.set(status.value)">
+        <option value="">Alle Status</option>
+        @if (historie()) {
+          <option value="offen">Offen</option>
+          <option value="fertig">Verarbeitet</option>
+        } @else {
+          <option value="knapp">Unter 5 Stück</option>
+          <option value="genug">Ab 5 Stück</option>
+        }
+      </select>
+    </div>
+    @if (zeilen().length) {
+      <table>
+        <thead><tr><th>Artikel</th><th>{{ historie() ? "Änderung" : "Stück" }}</th><th>{{ historie() ? "Kafka" : "Status" }}</th></tr></thead>
+        <tbody>
+          @for (row of zeilen().slice(0, sichtbar()); track $index) {
+            <tr>
+              <td>
+                <b>{{ row.artikel }}</b>
+                @if ("erstelltAm" in row && row.erstelltAm) {
+                  <time>{{ zeit.format(Date.parse(row.erstelltAm)) }}</time>
+                }
+              </td>
+              @if ("aenderung" in row) {
+                <td>{{ (row.aenderung ?? 0) > 0 ? "+" : "" }}{{ row.aenderung }}</td>
+                <td><span class="pill" [class.warn]="!row.verarbeitetAm">{{ row.verarbeitetAm ? "Verarbeitet" : "Offen" }}</span></td>
+              } @else if ("menge" in row) {
+                <td>{{ row.menge }}</td>
+                <td><span class="pill" [class.warn]="(row.menge ?? 0) < 5">{{ row.menge === 0 ? "Leer" : (row.menge ?? 0) < 5 ? "Niedrig" : "Vorrätig" }}</span></td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="empty">Keine passenden Einträge gefunden.</p>
+    }
+    <footer class="line">
+      {{ zeilen().length }} Treffer
+      @if (zeilen().length > sichtbar()) {
+        <button (click)="sichtbar.set(sichtbar() + 10)">Mehr anzeigen</button>
+      }
+    </footer>
+  </section>
+  <aside class="surface">
+    <h2>Neue Buchung</h2>
+    <form [formGroup]="formular" (ngSubmit)="buchen()">
+      <label>Vorgang
+        <select formControlName="richtung">
+          <option value="ZUGANG">Wareneingang</option>
+          <option value="ENTNAHME">Warenausgang</option>
+        </select>
+      </label>
+      <label>Artikelnummer
+        <input formControlName="artikel" required maxlength="80" placeholder="z. B. TASSE-01" list="artikel">
+      </label>
+      <datalist id="artikel">
+        @for (row of lager.bestand(); track row.artikel) {
+          <option [value]="row.artikel"></option>
+        }
+      </datalist>
+      <label>Menge<input formControlName="menge" type="number" min="1" max="1000000" required></label>
+      <button matRipple class="primary" [disabled]="wartet()">Buchung speichern</button>
+      @if (formular.invalid && formular.touched) {
+        <small role="alert">Artikelnummer aus Buchstaben, Ziffern, _ oder - und eine ganze Menge von 1 bis 1.000.000 eingeben.</small>
+      }
+    </form>
+    @if (problem()) { <p class="error" role="alert">{{ problem() }}</p> }
+    @if (meldung()) { <p class="success wrap-anywhere" role="status">{{ meldung() }}</p> }
+  </aside>
+</div>
