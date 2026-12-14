@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "1.44"
+        description: "1.45"
         required: true
         type: string
       deploy:
