@@ -5,6 +5,7 @@ Infrastruktur. Alle Bereiche werden in einem Git-Repository versioniert.
 
 ```text
 apps/
+  bestellungen/            Lokale NestJS-API mit Kafka-Worker, Prisma und Redis
   shared/                  Gemeinsame HTTP-, Validierungs- und Mutation-Hilfsfunktionen
   stellensuche/             Next.js, Prisma, Importdienst, Tests und Docker-Builds
   marketplace/              Stuhlkatalog, Verkäuferangebote, Bildimport und eigene Anmeldung
@@ -17,10 +18,17 @@ production/                Zentrale Bereitstellung und Betriebsparameter
 docs/                     Übergreifende Entwicklungs- und Betriebsanleitungen
 ```
 
+## Lokale Bestellverwaltung
+
+[Einrichtung und Testablauf](apps/bestellungen/README.md) für NestJS und Kafka.
+`npm run dev:bestellungen` startet die Entwicklung, `npm run test:betrieb:bestellungen`
+den kompilierten Build auf diesem Rechner. Beide Profile verwenden den lokalen
+Nginx und PostgreSQL. Die Anwendung wird ausschließlich lokal betrieben.
+
 ## Gemeinsame Funktionen
 
 [apps/shared](apps/shared/README.md) enthält das lokale Paket `@projekt/shared`.
-Beide Anwendungen verwenden es für API-Validierung, HTTP-Antworten, `ApiError`,
+Die beiden Next.js-Anwendungen verwenden es für API-Validierung, HTTP-Antworten, `ApiError`,
 `fetchJson` und `useAppMutation`. Prisma, Rollen und fachliche Fehler bleiben
 in der jeweiligen Anwendung. Nach Änderungen am gemeinsamen Paket aktualisiert
 `npm run setup` die installierten Kopien beider Anwendungen.
@@ -44,7 +52,7 @@ npm ci
 npm run dev
 ```
 
-Die Befehle `npm run check` und `npm test` prüfen beide Apps; `npm run build`
+Die Befehle `npm run check` und `npm test` prüfen alle drei Apps. `npm run build`
 baut standardmäßig den Marketplace. App-spezifische Befehle tragen den App-Namen. Der Hauptordner
 selbst benötigt keine installierten Node-Abhängigkeiten. Bei direkten Aufrufen
 von Werkzeugen wie `npx prisma` oder `npx playwright` zuerst in den
@@ -112,7 +120,7 @@ Jede Anwendung hat ihre eigene `package.json` und Lockdatei. `npm run dev`,
 `npm run build` und `npm start` wählen den Marketplace. Für eine explizite Auswahl:
 `npm run dev:marketplace` oder `npm run dev:stellensuche`; entsprechend gibt es
 `build:APP`, `start:APP`, `check:APP` und `test:APP`.
-`npm run check` und `npm test` prüfen beide Anwendungen. Die vollständigen lokalen
+`npm run check` und `npm test` prüfen alle drei Anwendungen. Die vollständigen lokalen
 Die Docker-Anwendungen werden aus dem Repository-Hauptverzeichnis jeweils in einem
 eigenen Terminal gestartet:
 

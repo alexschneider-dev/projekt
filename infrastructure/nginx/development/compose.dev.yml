@@ -8,6 +8,7 @@ services:
     container_name: nginx-projekt
     restart: unless-stopped
     volumes:
+      - ./conf.d:/etc/nginx/conf.d:ro
       - nginx_cache:/var/cache/nginx
     networks:
       - nextjs_dev

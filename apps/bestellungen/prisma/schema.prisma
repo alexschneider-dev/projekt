@@ -1,0 +1,19 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Bestellung {
+  id             String    @id @default(uuid()) @db.Uuid
+  artikel        String
+  menge          Int
+  erstelltAm     DateTime  @default(now())
+  gesendetAm     DateTime?
+  verarbeitetAm  DateTime?
+
+  @@index([gesendetAm, erstelltAm])
+}

@@ -9,7 +9,7 @@ RUN apk upgrade --no-cache \
   && ln -sf /dev/stdout /var/log/nginx/access.log \
   && ln -sf /dev/stderr /var/log/nginx/error.log
 
-COPY ./development/default.conf /etc/nginx/conf.d/
+COPY ./development/conf.d/default.conf /etc/nginx/conf.d/
 COPY ./development/nginx.conf /etc/nginx/nginx.conf
 COPY ./development/fullchain.pem /etc/nginx/fullchain.pem
 COPY ./development/privkey.pem /etc/nginx/privkey.pem
