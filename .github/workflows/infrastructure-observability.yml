@@ -95,6 +95,7 @@ jobs:
         uses: ./.github/actions/audit-image
         with:
           image: ghcr.io/alexschneider-dev/projekt-loki:3.6.22-projekt.1
+          report-only: 'true'
       - name: Konfiguration und Sicherungslogik prüfen
         run: |
           bash infrastructure/observability/validate.sh

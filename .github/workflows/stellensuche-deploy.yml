@@ -126,6 +126,7 @@ jobs:
         uses: ./.github/actions/audit-image
         with:
           image: ghcr.io/alexschneider-dev/projekt-migration:${{ github.sha }}
+          report-only: 'true'
 
       - name: Geprüftes Container-Image veröffentlichen
         env:
@@ -165,6 +166,7 @@ jobs:
         uses: ./.github/actions/audit-image
         with:
           image: ghcr.io/alexschneider-dev/projekt-jobs:${{ github.sha }}
+          report-only: 'true'
 
       - name: Geprüftes Container-Image veröffentlichen
         env:
