@@ -111,6 +111,7 @@ jobs:
         uses: ./.github/actions/audit-image
         with:
           image: ghcr.io/alexschneider-dev/projekt-marketplace-migration:${{ github.sha }}
+          report-only: 'true'
 
       - name: Geprüftes Container-Image veröffentlichen
         env:

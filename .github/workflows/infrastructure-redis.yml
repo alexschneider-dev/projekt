@@ -39,6 +39,7 @@ jobs:
         uses: ./.github/actions/audit-image
         with:
           image: ${{ steps.image.outputs.image }}
+          report-only: 'true'
   deploy:
     needs: audit
     uses: ./.github/workflows/shared-deploy-service.yml

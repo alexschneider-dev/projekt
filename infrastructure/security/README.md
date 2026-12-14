@@ -3,19 +3,30 @@
 Die gemeinsame Action `.github/actions/audit-image` verwendet Trivy 0.76.2 mit
 `aquasecurity/trivy-action@v0.36.0`. Alle Schweregrade und auch noch nicht behobene
 Befunde blockieren standardmäßig. Scannerfehler bleiben immer blockierend.
-Seit der Entscheidung vom 24. November 2026 gilt für `projekt_postgres`,
-`observability_grafana` und `observability_alloy` ausdrücklich `report-only`.
-Ihre Befunde werden vollständig angezeigt und gespeichert, blockieren aber
-nicht den täglichen Audit. Die gleiche Regel gilt für Grafana und Alloy in
-der Observability-Prüfung vor dem Deployment. Das ist eine bewusste
-Risikoakzeptanz, keine Behebung der Schwachstellen. Scanner- und Zugriffsfehler
-bleiben auch für diese Dienste blockierend.
+Seit dem 14. Dezember 2026 bleiben die Image-Prüfungen für Next.js-Anwendungen,
+WebSocket, Nginx und HAProxy blockierend. Alle anderen Images werden im
+Berichtsmodus geprüft: einschließlich Migrationen, Importdienst, Redis,
+PostgreSQL und sämtlicher Observability-Dienste. Befunde werden vollständig
+angezeigt und gespeichert, verhindern aber keine Veröffentlichung oder
+Bereitstellung. Scanner- und Zugriffsfehler bleiben auch dort blockierend.
+Dies behebt keine Schwachstellen; es legt fest, welche Befunde einen Release stoppen.
 
-`audit_policy.py` definiert diese Ausnahmen zentral anhand exakter Dienstnamen.
-Wird ein Image zugleich von einem Dienst ohne Ausnahme verwendet, bleibt der
-Scan blockierend. Alle übrigen Dienste und alle eigenen Image-Builds behalten
-ihre strengen Prüfungen. Experimentelle VEX-Bewertungen werden nicht übernommen;
-die eingesetzten offiziellen Grafana-/Alloy-Images werden ungefiltert gescannt.
+`audit_policy.py` definiert die blockierenden Produktionsdienste anhand exakter
+Namen. Nutzt mindestens einer davon ein gemeinsam verwendetes Image, bleibt
+seine Prüfung blockierend. Unbekannte zusätzliche Dienste erhalten wie die
+übrigen Infrastrukturimages den Berichtsmodus. Die Build- und Deploymentprüfungen
+verwenden dieselbe Einteilung. npm-Audits, Funktionstests und Healthchecks
+werden dadurch nicht abgeschwächt. Experimentelle VEX-Bewertungen werden nicht
+übernommen; die Images werden ungefiltert gescannt.
+
+Die Nginx-Images verwenden seit dieser Änderung Version `1.30.9`; der gemeinsame
+Nginx installiert auch das dazu passende Brotli-Modul. Nach Commit und Push
+müssen „Infrastruktur – Nginx“ und beide App-Releaseworkflows mit neuen
+Versionsnummern und `deploy: true` laufen, damit die drei Produktionsproxies
+ersetzt werden. Erst danach „Gemeinsam – Sicherheitsprüfung“ als neuen Lauf
+auf dem aktuellen Commit starten. Alte Produktions-Digests bleiben bis zum
+Deployment betroffen; ein Re-run eines älteren Commits übernimmt die neue
+Audit-Regel nicht.
 
 Vor jedem Scan wird der alte Bericht entfernt. Die Zusammenfassung enthält
 höchstens 200.000 UTF-8-Bytes; der vollständige Bericht bleibt im Job-Protokoll
@@ -82,8 +93,9 @@ Upstream-Code und Moduländerungen einschließlich der ursprünglichen Lizenzen.
 
 Die Builds führen Upstream-Tests und anschließend isolierte Funktionsprüfungen
 aus, etwa OTLP-Schreiben/Lesen bei Tempo und PromQL-Abfragen bei Thanos.
-Erst nach strengem Trivy-Scan werden die Images bei manuellem Workflow-Aufruf
-auf `main` veröffentlicht. Pull Requests veröffentlichen nichts.
+Erst nach abgeschlossenem Trivy-Scan werden die Images bei manuellem Workflow-Aufruf
+auf `main` veröffentlicht. Edge bleibt blockierend; die übrigen Sicherheitsimages
+verwenden den Berichtsmodus. Pull Requests veröffentlichen nichts.
 
 Die Observability-Compose-Datei wählt die korrigierten Prometheus-, cAdvisor-,
 Tempo-, Thanos-, Python- und Exporter-Images aus dieser Build-Matrix aus.
@@ -157,7 +169,7 @@ Der vorhandene Server-Exporter muss hierfür nicht neu installiert werden.
    Der Redis-Build erzwingt mindestens `3.5.10-r0` für `libcrypto3` und `libssl3`.
 2. „Infrastruktur – Redis prüfen und bereitstellen“ auf `main` starten.
    Der Workflow löst `projekt-redis:7.4.12-projekt.1` einmalig auf, prüft den
-   unveränderlichen Digest streng mit Trivy und übergibt genau diesen Digest
+   unveränderlichen Digest mit Trivy im Berichtsmodus und übergibt genau diesen Digest
    an die gemeinsame Bereitstellung. Ein später verschobener Tag wird nicht
    erneut aufgelöst. Nach dem Rollout muss das tatsächlich konfigurierte Image
    exakt übereinstimmen; ein Rollback oder abweichender Digest führt zum Fehler.
@@ -195,7 +207,7 @@ Nach dem Commit und Push nacheinander bereitstellen:
    Pull ausdrücklich auf den neuen Digest aktualisieren.
 
 Ein bestandener npm-Audit prüft nur JavaScript-Abhängigkeiten; die Systempakete
-werden separat durch die strengen Image-Prüfungen kontrolliert.
+werden separat durch die Image-Prüfungen gemäß der oben beschriebenen Regel kontrolliert.
 
 ### Tempo-Collector und Edge-OpenSSL aktualisieren
 

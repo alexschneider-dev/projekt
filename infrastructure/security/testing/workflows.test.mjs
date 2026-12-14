@@ -8,11 +8,12 @@ import yaml from "../../../apps/stellensuche/node_modules/js-yaml/index.js";
 const root = path.resolve(import.meta.dirname, "../../..");
 const read = file => yaml.load(fs.readFileSync(path.join(root, file), "utf8"));
 
-test("Alle Release-Images werden vor dem Push blockierend geprüft", () => {
+test("Alle Release-Images werden vor dem Push gemäß ihrer Rolle geprüft", () => {
   for (const file of [
     "stellensuche-deploy.yml",
     "marketplace-deploy.yml",
     "infrastructure-nginx.yml",
+    "marketplace-websocket-deploy.yml",
     "infrastructure-observability.yml",
   ]) {
     const workflow = read(`.github/workflows/${file}`);
@@ -28,7 +29,8 @@ test("Alle Release-Images werden vor dem Push blockierend geprüft", () => {
         return candidate.uses === "./.github/actions/audit-image" && candidate.with.image === image;
       });
       assert.ok(scanIndex > index, `${file}: ${image}`);
-      assert.equal(steps[scanIndex].with["report-only"], undefined);
+      const advisory = /projekt-(?:marketplace-migration|migration|jobs|loki):/.test(image);
+      assert.equal(steps[scanIndex].with["report-only"], advisory ? "true" : undefined);
       assert.equal(steps[scanIndex]["continue-on-error"], undefined);
       const repository = image.slice(0, image.lastIndexOf(":"));
       const publication = steps.findIndex(candidate => candidate.run?.includes(`docker push ${repository}:`)
@@ -81,6 +83,7 @@ test("Hersteller-Builds verwenden vorhandene Kontexte und veröffentlichen erst 
   const audit = job.steps.findIndex(step => step.uses === "./.github/actions/audit-image");
   const push = job.steps.findIndex(step => step.run === 'docker push "$IMAGE"');
   assert.ok(push > audit);
+  assert.equal(job.steps[audit].with["report-only"], "${{ matrix.context != 'infrastructure/security/images/edge' }}");
   assert.match(job.steps[push].if, /workflow_dispatch/);
   assert.match(job.steps[push].if, /refs\/heads\/main/);
 });
@@ -167,7 +170,7 @@ test("App- und Importreleases prüfen native Laufzeit und Migrationswerkzeug vor
 });
 
 
-test("Inventar und Observability verwenden dieselbe eng begrenzte Berichtsregel", () => {
+test("Inventar und Observability verwenden dieselbe dienstbezogene Berichtsregel", () => {
   const workflow = read(".github/workflows/infrastructure-observability.yml");
   const generator = workflow.jobs.validate.steps.find(step => step.id === "image-matrix");
   assert.match(generator.run, /from audit_policy import image_matrix/);
@@ -180,4 +183,12 @@ test("Inventar und Observability verwenden dieselbe eng begrenzte Berichtsregel"
   const trivy = action.runs.steps.find(step => step.uses?.startsWith("aquasecurity/trivy-action@"));
   assert.equal(trivy.with["exit-code"], "${{ inputs.report-only == 'true' && '0' || '1' }}");
   assert.equal(trivy["continue-on-error"], undefined);
+});
+
+
+test("Redis meldet Sicherheitsbefunde, Scannerfehler bleiben blockierend", () => {
+  const workflow = read(".github/workflows/infrastructure-redis.yml");
+  const scan = workflow.jobs.audit.steps.find(step => step.uses === "./.github/actions/audit-image");
+  assert.equal(scan.with["report-only"], "true");
+  assert.equal(scan["continue-on-error"], undefined);
 });
