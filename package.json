@@ -62,6 +62,10 @@
     "test:betrieb:bestellungen": "bash apps/bestellungen/scripts/local.sh test",
     "stop:bestellungen": "bash apps/bestellungen/scripts/local.sh stop",
     "build:bestellungen": "npm --prefix apps/bestellungen run build",
-    "test:lokal:bestellungen": "npm --prefix apps/bestellungen run test:lokal"
+    "test:lokal:bestellungen": "npm --prefix apps/bestellungen run test:lokal",
+    "dev:lagerverwaltung": "bash apps/lagerverwaltung/scripts/local.sh dev",
+    "test:betrieb:lagerverwaltung": "bash apps/lagerverwaltung/scripts/local.sh test",
+    "stop:lagerverwaltung": "bash apps/lagerverwaltung/scripts/local.sh stop",
+    "test:lokal:lagerverwaltung": "node --use-system-ca --test apps/lagerverwaltung/scripts/lokal.test.mjs"
   }
 }

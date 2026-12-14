@@ -5,6 +5,7 @@ Infrastruktur. Alle Bereiche werden in einem Git-Repository versioniert.
 
 ```text
 apps/
+  lagerverwaltung/         Lokale Spring-Boot-API mit Java 21, Kafka und Redis
   bestellungen/            Lokale NestJS-API mit Kafka-Worker, Prisma und Redis
   shared/                  Gemeinsame HTTP-, Validierungs- und Mutation-Hilfsfunktionen
   stellensuche/             Next.js, Prisma, Importdienst, Tests und Docker-Builds
@@ -17,6 +18,13 @@ infrastructure/
 production/                Zentrale Bereitstellung und Betriebsparameter
 docs/                     Übergreifende Entwicklungs- und Betriebsanleitungen
 ```
+
+## Lokale Lagerverwaltung
+
+Die [Lagerverwaltung](apps/lagerverwaltung/README.md) startet mit
+`npm run dev:lagerverwaltung` oder `npm run test:betrieb:lagerverwaltung`.
+Die Java-Anwendung wird ausschließlich lokal betrieben. Maven läuft in Docker.
+Ihre Prüfungen laufen unabhängig von den npm-Prüfungen der TypeScript-Anwendungen.
 
 ## Lokale Bestellverwaltung
 
@@ -52,7 +60,7 @@ npm ci
 npm run dev
 ```
 
-Die Befehle `npm run check` und `npm test` prüfen alle drei Apps. `npm run build`
+Die Befehle `npm run check` und `npm test` prüfen alle drei TypeScript-Anwendungen. `npm run build`
 baut standardmäßig den Marketplace. App-spezifische Befehle tragen den App-Namen. Der Hauptordner
 selbst benötigt keine installierten Node-Abhängigkeiten. Bei direkten Aufrufen
 von Werkzeugen wie `npx prisma` oder `npx playwright` zuerst in den
@@ -120,7 +128,7 @@ Jede Anwendung hat ihre eigene `package.json` und Lockdatei. `npm run dev`,
 `npm run build` und `npm start` wählen den Marketplace. Für eine explizite Auswahl:
 `npm run dev:marketplace` oder `npm run dev:stellensuche`; entsprechend gibt es
 `build:APP`, `start:APP`, `check:APP` und `test:APP`.
-`npm run check` und `npm test` prüfen alle drei Anwendungen. Die vollständigen lokalen
+`npm run check` und `npm test` prüfen alle drei TypeScript-Anwendungen. Die vollständigen lokalen
 Die Docker-Anwendungen werden aus dem Repository-Hauptverzeichnis jeweils in einem
 eigenen Terminal gestartet:
 

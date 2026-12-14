@@ -1,0 +1,22 @@
+{
+  "name": "bestellungen-nuxt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --host 0.0.0.0",
+    "build": "nuxt build",
+    "check": "nuxt typecheck",
+    "api": "curl -fsS https://localhost/bestellungen/openapi.json -o openapi.json && openapi-typescript openapi.json -o src/api.d.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "latest",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.0",
+    "vue-router": "latest"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "openapi-typescript": "latest",
+    "vue-tsc": "latest"
+  }
+}

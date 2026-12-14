@@ -1,0 +1,67 @@
+server:
+  servlet:
+    context-path: /lagerverwaltung
+  forward-headers-strategy: framework
+spring:
+  application:
+    name: lagerverwaltung
+  datasource:
+    url: jdbc:postgresql://postgres-projekt:5432/postgres?currentSchema=lagerverwaltung
+    username: lagerverwaltung_app
+    hikari:
+      maximum-pool-size: 6
+  flyway:
+    default-schema: lagerverwaltung
+    create-schemas: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  data:
+    redis:
+      host: cache
+      timeout: 1s
+  kafka:
+    bootstrap-servers: kafka:9092
+    consumer:
+      group-id: lagerverwaltung-v1
+      auto-offset-reset: earliest
+    producer:
+      properties:
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 10000
+        max.block.ms: 5000
+  security:
+    user:
+      name: lager
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+springdoc:
+  api-docs:
+    path: /openapi
+  swagger-ui:
+    path: /docs
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  jpa:
+    show-sql: true
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+server:
+  shutdown: graceful
+springdoc:
+  cache:
+    disabled: false
