@@ -73,7 +73,6 @@ export const test = base.extend<Fixtures>({
         where: { key: { in: emails.map(email => createHash("sha256").update(email).digest("hex")) } },
       });
       await database.jobListing.deleteMany({ where: { userId: { in: userIds } } });
-      await database.jobSearch.deleteMany({ where: { userId: { in: userIds } } });
       await database.jobImportState.deleteMany({ where: { userId: { in: userIds } } });
       await database.user.deleteMany({ where: { id: { in: userIds } } });
     }

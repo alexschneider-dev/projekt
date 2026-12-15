@@ -6,10 +6,6 @@ import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { JobsTable } from "./jobs-table";
-import { JobsOrder } from "./jobs-order";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { useGroups } from "@/hooks/jobs/use-job-groups";
 import { JobsFilter } from "./jobs-filter";
 import { JobCsvUpload } from "./job-csv-upload";
 import { JobAvailabilityControl } from "./job-availability-control";
@@ -30,8 +26,6 @@ export function JobsContent() {
   } = useJobsSearchParams();
   const { page } = filters;
   const query = useJobsQuery(filters);
-  const groups = useGroups();
-  const scopes = groups.data?.groups.filter(group => group.isScope) ?? [];
 
   useEffect(() => {
     if (!valid || (query.data && query.data.page !== page)) {
@@ -62,37 +56,13 @@ export function JobsContent() {
       <div className="space-y-8">
         <JobAvailabilityControl pending={query.data?.pendingTotal} />
         <JobCsvUpload />
-        <div className="flex flex-wrap items-end gap-4">
-          <JobsFilter
-            status={filters.status}
-            onChange={setStatus}
-          />
-          {(scopes.length > 0 || filters.scope) && (
-            <div className="w-full space-y-2 sm:max-w-xs">
-              <Label htmlFor="job-scope">Suchbereich</Label>
-              <Select
-                id="job-scope"
-                value={filters.scope ?? ""}
-                onChange={event => setScope(event.target.value || undefined)}
-              >
-                <option value="">Alle Suchbereiche</option>
-                {scopes.map(scope => (
-                  <option
-                    key={scope.id}
-                    value={scope.id}
-                  >
-                    {scope.title}{scope.active ? "" : " (inaktiv)"}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
-          <JobsOrder
-            filters={filters}
-            setDays={setDays}
-            setSort={setSort}
-          />
-        </div>
+        <JobsFilter
+          filters={filters}
+          setStatus={setStatus}
+          setScope={setScope}
+          setDays={setDays}
+          setSort={setSort}
+        />
         {query.isPending ? (
           <Text role="status">Stellen werden geladen …</Text>
         ) : query.isError ? (

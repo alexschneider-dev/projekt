@@ -5,7 +5,7 @@ import {
   successResponse,
 } from "@/lib/http";
 import { checkApiRequest } from "@/lib/http/checks";
-import { createTerms } from "@/lib/jobs/create-terms";
+import { createGroup } from "@/lib/jobs/create-groups";
 import { prisma } from "@/lib/prisma";
 import {
   groupSettingsSchema,
@@ -14,60 +14,46 @@ import {
 
 
 export const GET = apiHandler(async () => {
-  const gate = await requireRole();
-  if (!gate.ok) return gate.response;
+  const apiGate = await requireRole();
+  if (!apiGate.ok) return apiGate.response;
 
   const groups = await prisma.jobGroup.findMany({
-    where: { userId: gate.user.id },
+    where: { userId: apiGate.user.id },
     orderBy: { id: "asc" },
   });
   const settings = await prisma.jobImportState.findUnique({
-    where: { userId: gate.user.id },
+    where: { userId: apiGate.user.id },
     select: { newestFirst: true },
   });
+
   return successResponse({
     newestFirst: settings?.newestFirst ?? true,
     groups,
-    canManage: gate.user.role === SUPER_ADMIN,
+    canImportCsv: apiGate.user.role === SUPER_ADMIN,
   });
 });
 
 export const POST = apiHandler(async request => {
-  const gate = await requireRole(SUPER_ADMIN);
-  if (!gate.ok) return gate.response;
+  const apiGate = await requireRole();
+  if (!apiGate.ok) return apiGate.response;
 
   const body = await checkApiRequest(request, jobGroupSchema);
   if (!body.ok) return body.response;
 
-  if (!body.data.template) {
-    const count = await createTerms(gate.user.id, [{
-      title: body.data.title,
-      active: true,
-    }]);
-    return successResponse({ created: count > 0 });
-  }
+  const count = await createGroup(apiGate.user.id, body.data);
 
-  const result = await prisma.jobGroup.createMany({
-    data: [{
-      userId: gate.user.id,
-      title: body.data.title,
-      template: body.data.template || null,
-      isScope: Boolean(body.data.template),
-    }],
-    skipDuplicates: true,
-  });
-  return successResponse({ created: result.count > 0 });
+  return successResponse({ created: count > 0 });
 });
 
 export const PATCH = apiHandler(async request => {
-  const gate = await requireRole(SUPER_ADMIN);
-  if (!gate.ok) return gate.response;
+  const apiGate = await requireRole();
+  if (!apiGate.ok) return apiGate.response;
 
   const body = await checkApiRequest(request, groupSettingsSchema);
   if (!body.ok) return body.response;
 
   if ("newestFirst" in body.data) {
-    const userId = gate.user.id;
+    const userId = apiGate.user.id;
     await prisma.jobImportState.upsert({
       where: { userId },
       create: {
@@ -76,15 +62,17 @@ export const PATCH = apiHandler(async request => {
       },
       update: body.data,
     });
+
     return successResponse(body.data);
   }
 
   const group = await prisma.jobGroup.update({
     where: {
       id: body.data.id,
-      userId: gate.user.id,
+      userId: apiGate.user.id,
     },
     data: { active: body.data.active },
   });
+
   return successResponse(group);
 });

@@ -7,7 +7,7 @@ import {
 import { checkApiRequest } from "@/lib/http/checks";
 import { jobCsvSchema } from "@/lib/schemas/jobs/csv.schema";
 import { parseGroupCsv } from "@/lib/jobs/group-csv";
-import { createTerms } from "@/lib/jobs/create-terms";
+import { createGroups } from "@/lib/jobs/create-groups";
 
 
 export const POST = apiHandler(async request => {
@@ -18,7 +18,7 @@ export const POST = apiHandler(async request => {
   if (!body.ok) return body.response;
 
   const { terms, duplicates } = parseGroupCsv(await body.data.file.text());
-  const created = await createTerms(apiGate.user.id, terms);
+  const created = await createGroups(apiGate.user.id, terms);
   return successResponse({
     created,
     existing: terms.length - created,

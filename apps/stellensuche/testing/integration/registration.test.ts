@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { POST as register } from "@/app/api/registration/route";
 import { POST as resend } from "@/app/api/registration/resend/route";
 import { POST as verify } from "@/app/api/registration/verify/route";
-import { createSearch } from "@/scripts/jobs/limits.mjs";
+import { createGroup } from "@/lib/jobs/create-groups";
 import {
   saveNewUrls,
   importJobs
@@ -73,7 +73,6 @@ afterAll(async () => {
   });
   const userId = { in: users.map(user => user.id) };
   await prisma.jobListing.deleteMany({ where: { userId } });
-  await prisma.jobSearch.deleteMany({ where: { userId } });
   await prisma.jobImportState.deleteMany({ where: { userId } });
   await prisma.user.deleteMany({ where: { email: { in: emails } } });
   await prisma.pendingRegistration.deleteMany({ where: { email: { in: emails } } });
@@ -181,12 +180,16 @@ test("Gleichzeitige Suchanlagen und Importe überschreiten USER-Limits nicht", a
     }
   });
   const searches = await Promise.allSettled(Array.from({ length: 4 }, (_, index) =>
-    createSearch(prisma, {
-      url: `https://www.stepstone.de/jobs/test-${index}`,
-      title: "Test"
-    }, user.id)));
+    createGroup(user.id, {
+      template: `https://www.stepstone.de/jobs/test-${index}`,
+      title: `Test ${index}`,
+    })));
   expect(searches.filter(result => result.status === "fulfilled")).toHaveLength(1);
-  expect(await prisma.jobSearch.count({ where: { userId: user.id } })).toBe(1);
+  expect(await prisma.jobGroup.count({ where: { userId: user.id } })).toBe(1);
+  await createGroup(user.id, {
+    title: "Java",
+    template: "",
+  });
   const saved = await Promise.all(Array.from({ length: 4 }, (_, group) => saveNewUrls(prisma,
     Array.from({ length: 60 }, (_, index) => `https://example.test/${group}/${index}`), user.id)));
   expect(saved.reduce((sum, count) => sum + count, 0)).toBe(100);
@@ -204,7 +207,10 @@ test("Gleichzeitige Suchanlagen und Importe überschreiten USER-Limits nicht", a
     data: { role: SUPER_ADMIN }
   });
   expect(await saveNewUrls(prisma, ["https://example.test/weiter"], user.id)).toBe(1);
-  expect(await createSearch(prisma, { url: "https://www.stepstone.de/jobs/unbegrenzt" }, user.id)).toBe(1);
+  expect(await createGroup(user.id, {
+    title: "Unbegrenzt",
+    template: "https://www.stepstone.de/jobs/unbegrenzt",
+  })).toBe(1);
 });
 
 test("USER-Import beendet Pagination nach 100 Stellen und speichert den Teilstand", async () => {
@@ -215,10 +221,14 @@ test("USER-Import beendet Pagination nach 100 Stellen und speichert den Teilstan
       role: USER
     }
   });
-  await createSearch(prisma, {
-    url: "https://www.stepstone.de/jobs/test",
-    title: "Begrenzter Import"
-  }, user.id);
+  await createGroup(user.id, {
+    template: "https://www.stepstone.de/jobs/test",
+    title: "Begrenzter Import",
+  });
+  await createGroup(user.id, {
+    title: "Test",
+    template: "",
+  });
   const loadPage = vi.fn(async (url: URL) => {
     const page = Number(url.searchParams.get("page"));
     return JSON.stringify({
@@ -232,7 +242,7 @@ test("USER-Import beendet Pagination nach 100 Stellen und speichert den Teilstan
   await importJobs(prisma, lock, loadPage, user.id);
   expect(loadPage).toHaveBeenCalledTimes(4);
   expect(await prisma.jobListing.count({ where: { userId: user.id } })).toBe(100);
-  expect(await prisma.jobSearch.findFirst({ where: { userId: user.id } })).toMatchObject({
+  expect(await prisma.jobCombinationResult.findFirst({ where: { userId: user.id } })).toMatchObject({
     lastResultCount: 266,
     lastScannedCount: 100,
     lastScannedPages: 4,

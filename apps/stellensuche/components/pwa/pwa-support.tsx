@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { withBasePath } from "@/lib/constants/base-path";
 
 import {
@@ -13,12 +14,26 @@ import { ERROR_PWA } from "@/lib/http/errors/pwa";
 import { IosInstallInstructions } from "./ios-install-instructions";
 
 
+const installDismissedKey = "stellensuche.installation.ausgeblendet";
+
+function isInstallDismissed() {
+  try {
+    return window.sessionStorage.getItem(installDismissedKey) === "1";
+  } catch {
+    return false;
+  }
+}
+
 type InstallPrompt = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
 export function PwaSupport() {
+  const [
+    dismissed,
+    setDismissed,
+  ] = useState(isInstallDismissed);
   const [
     installPrompt,
     setInstallPrompt
@@ -93,6 +108,17 @@ export function PwaSupport() {
     };
   }, []);
 
+  function dismissInstall() {
+    setDismissed(true);
+    setShowInstructions(false);
+
+    try {
+      window.sessionStorage.setItem(installDismissedKey, "1");
+    } catch {
+      // Bei gesperrtem Browserspeicher gilt der Zustand bis zum Neuladen.
+    }
+  }
+
   async function install() {
     if (!installPrompt) return;
     setInstalling(true);
@@ -109,7 +135,7 @@ export function PwaSupport() {
     }
   }
 
-  if (!offline && !installPrompt && !iosInstallAvailable && !error) return null;
+  if (!offline && (dismissed || (!installPrompt && !iosInstallAvailable && !error))) return null;
 
   return (
     <aside
@@ -144,8 +170,21 @@ export function PwaSupport() {
           App installieren
         </Button>
       ) : null}
-      {iosInstallAvailable && showInstructions && <IosInstallInstructions />}
-      {error && (
+      {!offline && (
+        <Button
+          variant="outline"
+          className="size-11 border-transparent p-0"
+          aria-label="Installationshinweis schließen"
+          onClick={dismissInstall}
+        >
+          <X
+            aria-hidden
+            className="size-5"
+          />
+        </Button>
+      )}
+      {!offline && iosInstallAvailable && showInstructions && <IosInstallInstructions />}
+      {!offline && error && (
         <Text
           variant="error"
           role="alert"

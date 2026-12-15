@@ -2,64 +2,32 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { fetchJson } from "@/lib/http/fetch-json";
-import {
-  ROUTES,
-  jobSearchApiHref,
-} from "@/lib/constants/routes";
+import { ROUTES } from "@/lib/constants/routes";
 import { useAppMutation } from "@/lib/query/use-app-mutation";
 import type {
   JobsQuery,
-  JobSearchValues,
-  UpdateJobSearchValues,
   UpdateJobStatusInput,
 } from "@/lib/schemas/jobs/jobs.schema";
 import type {
-  CreateJobSearchResult,
-  JobsPageResult,
-  JobSearchesResult,
   JobLink,
+  JobsPageResult,
 } from "@/lib/types/jobs";
-import {
-  createJobsQueryString,
-  createQueryHref,
-} from "@/lib/shared/search-params/query-state";
+import { createQueryHref } from "@/lib/shared/search-params/query-state";
+import { jobsQueryKey } from "@/lib/jobs/query-keys";
 
 
 export function useJobsQuery(query: JobsQuery) {
-  const params = createJobsQueryString("", query.page, query.status, query);
+  const queryKey = jobsQueryKey(query);
 
   return useQuery({
-    queryKey: [
-      "jobs",
-      params,
-    ],
+    queryKey,
     queryFn: ({ signal }) => fetchJson<JobsPageResult>(
-      createQueryHref(ROUTES.jobsApi, params),
+      createQueryHref(ROUTES.jobsApi, queryKey[1]),
       {
         method: "GET",
         signal,
       }
     ),
-  });
-}
-
-export function useJobSearchesQuery() {
-  return useQuery({
-    queryKey: ["job-searches"],
-    queryFn: ({ signal }) => fetchJson<JobSearchesResult>(ROUTES.jobSearchesApi, {
-      method: "GET",
-      signal,
-    }),
-  });
-}
-
-export function useCreateJobSearch() {
-  return useAppMutation<CreateJobSearchResult, JobSearchValues>({
-    mutationFn: (body) => fetchJson(ROUTES.jobSearchesApi, {
-      method: "POST",
-      body,
-    }),
-    invalidateKeys: [["job-searches"]],
   });
 }
 
@@ -70,18 +38,5 @@ export function useUpdateJobStatus() {
       body,
     }),
     invalidateKeys: [["jobs"]],
-  });
-}
-
-export function useUpdateJobSearch() {
-  return useAppMutation<JobSearchesResult[number], UpdateJobSearchValues & { id: number }>({
-    mutationFn: ({
-      id,
-      ...body
-    }) => fetchJson(jobSearchApiHref(id), {
-      method: "PATCH",
-      body,
-    }),
-    invalidateKeys: [["job-searches"]],
   });
 }

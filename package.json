@@ -33,7 +33,6 @@
     "test:server": "npm --prefix apps/stellensuche run test:server --",
     "jobs:import": "npm --prefix apps/stellensuche run jobs:import --",
     "jobs:watch": "npm --prefix apps/stellensuche run jobs:watch --",
-    "jobs:search:add": "npm --prefix apps/stellensuche run jobs:search:add --",
     "test:jobs:db": "npm --prefix apps/stellensuche run test:jobs:db --",
     "test:registration:db": "npm --prefix apps/stellensuche run test:registration:db --",
     "setup": "npm --prefix apps/shared ci && npm --prefix apps/stellensuche ci && npm --prefix apps/marketplace ci && npm --prefix apps/bestellungen ci && npm --prefix apps/lagerverwaltung-angular ci --ignore-scripts && npm --prefix apps/bestellungen-nuxt ci --ignore-scripts",

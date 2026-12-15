@@ -5,6 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { availabilityQueryKey } from "@/lib/jobs/query-keys";
 import { ROUTES } from "@/lib/constants/routes";
 import { fetchJson } from "@/lib/http/fetch-json";
 import { useAppMutation } from "@/lib/query/use-app-mutation";
@@ -17,12 +18,11 @@ import type {
 
 type Availability = Awaited<ReturnType<typeof getAvailability>>;
 type ActionResult = Awaited<ReturnType<typeof startAvailability | typeof stopAvailability>>;
-const queryKey = ["job-availability"];
 
 export function useJobAvailability() {
   const client = useQueryClient();
   const query = useQuery({
-    queryKey,
+    queryKey: availabilityQueryKey,
     queryFn: ({ signal }) => fetchJson<Availability>(ROUTES.jobsAvailabilityApi, {
       method: "GET",
       signal,
@@ -38,7 +38,7 @@ export function useJobAvailability() {
   });
   const action = useAppMutation<ActionResult, "POST" | "DELETE">({
     mutationFn: method => fetchJson(ROUTES.jobsAvailabilityApi, { method }),
-    invalidateKeys: [queryKey],
+    invalidateKeys: [availabilityQueryKey],
   });
   const state = query.data?.state;
   const expired = state?.expired;

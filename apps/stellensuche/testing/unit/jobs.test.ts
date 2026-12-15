@@ -5,7 +5,7 @@ import {
 } from "vitest";
 import {
   jobsQuerySchema,
-  jobSearchSchema,
+  jobGroupSchema,
 } from "@/lib/schemas/jobs/jobs.schema";
 import {
   createPageQueryString,
@@ -54,13 +54,12 @@ describe("Stellen: Validierung und URL-Zustand", () => {
   });
 
   it("normalisiert Such-URLs und lehnt fremde Hosts ab", () => {
-    const result = jobSearchSchema.parse({
+    const result = jobGroupSchema.parse({
       title: "Testsuche",
-      url: "https://www.stepstone.de/jobs/test?page=2&q=test#oben",
+      template: "https://www.stepstone.de/jobs/test?page=2&q=test#oben",
     });
-    expect(result.url).toBe("https://www.stepstone.de/jobs/test?q=test");
+    expect(result.template).toBe("https://www.stepstone.de/jobs/test?q=test");
     for (const url of [
-      "",
       "keine-url",
       "http://www.stepstone.de/jobs/test",
       "https://example.org/jobs/test",
@@ -68,9 +67,9 @@ describe("Stellen: Validierung und URL-Zustand", () => {
       "https://name:passwort@www.stepstone.de/jobs/test",
       "x".repeat(4097),
     ]) {
-      expect(jobSearchSchema.safeParse({
+      expect(jobGroupSchema.safeParse({
         title: "Testsuche",
-        url,
+        template: url,
       }).success).toBe(false);
     }
   });
@@ -81,9 +80,9 @@ describe("Stellen: Validierung und URL-Zustand", () => {
       "   ",
       "x".repeat(201),
     ]) {
-      expect(jobSearchSchema.safeParse({
+      expect(jobGroupSchema.safeParse({
         title,
-        url: "https://www.stepstone.de/jobs/test",
+        template: "https://www.stepstone.de/jobs/test",
       }).success).toBe(false);
     }
   });

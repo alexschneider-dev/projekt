@@ -28,6 +28,7 @@ function mockDevice(userAgent: string, standalone = false, platform = "iPhone", 
 
 afterEach(() => {
   vi.restoreAllMocks();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, "maxTouchPoints");
 });
@@ -64,4 +65,27 @@ it("blendet die Installationshilfe in der gestarteten App aus", () => {
   render(<PwaSupport />);
 
   expect(screen.queryByRole("button", { name: "App installieren" })).not.toBeInTheDocument();
+});
+
+it("merkt sich das Schließen pro Tab und lässt den Offline-Hinweis sichtbar", async () => {
+  mockDevice("Mozilla/5.0 (iPhone)");
+  const user = userEvent.setup();
+  const first = render(<PwaSupport />);
+  await user.click(screen.getByRole("button", { name: "Installationshinweis schließen" }));
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  first.unmount();
+
+  const second = render(<PwaSupport />);
+  expect(screen.queryByRole("button", { name: "App installieren" })).not.toBeInTheDocument();
+  second.unmount();
+
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  const offline = render(<PwaSupport />);
+  expect(screen.getByText(/Du bist offline/)).toBeVisible();
+  offline.unmount();
+
+  online.mockReturnValue(true);
+  sessionStorage.clear();
+  render(<PwaSupport />);
+  expect(screen.getByRole("button", { name: "App installieren" })).toBeVisible();
 });

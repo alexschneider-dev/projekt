@@ -19,15 +19,12 @@ export const ROUTES = {
   jobs: "/stellen",
   jobSearches: "/such-urls",
   jobGroupsCsvApi: "/api/jobs/groups/csv",
+  jobCombinationResultsApi: "/api/jobs/groups/results",
   jobGroupsApi: "/api/jobs/groups",
   jobsApi: "/api/jobs",
   jobsImportApi: "/api/jobs/import",
   jobsAvailabilityApi: "/api/jobs/availability",
   jobsCsvApi: "/api/jobs/mark-csv",
-  jobSearchesApi: "/api/jobs/searches",
   admin: "/admin",
   superAdmin: "/super-admin",
 } as const;
-
-export const jobSearchHref = (id: number) => `${ROUTES.jobSearches}/${id}`;
-export const jobSearchApiHref = (id: number) => `${ROUTES.jobSearchesApi}/${id}`;

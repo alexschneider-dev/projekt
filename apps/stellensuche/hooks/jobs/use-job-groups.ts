@@ -14,7 +14,7 @@ import type {
 type Groups = {
   groups: JobGroup[];
   newestFirst: boolean;
-  canManage: boolean;
+  canImportCsv: boolean;
 };
 
 const queryKey = ["job-groups"];
@@ -35,7 +35,10 @@ export function useGroupSettings() {
       method: "PATCH",
       body,
     }),
-    invalidateKeys: [queryKey],
+    invalidateKeys: [
+      queryKey,
+      ["job-combination-results"],
+    ],
   });
 }
 

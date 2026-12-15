@@ -1,12 +1,10 @@
 # Stellenimport
 
-Der Import lädt Suchseiten der Jobbörse ohne Browser per HTTP. Die Such-URLs stehen
-in PostgreSQL in `JobSearch`. Die Migration legt die erste Such-URL an.
-Vor jedem Durchlauf werden alle aktiven Einträge neu gelesen; Änderungen wirken
-beim nächsten Durchlauf ohne Container-Neubau oder Neustart. Eine leere aktive
-Suchliste ist zulässig und verursacht keine HTTP-Anfragen.
-Neue Such-URLs können auf der geschützten Stellenseite über das Formular hinzugefügt werden. Suchparameter bleiben erhalten, nur `page`
-wird gesetzt. Der Import berechnet die Seitenzahl aus Trefferzahl und Seitengröße. Fehlen
+Der Import liest vor jedem Durchlauf die aktiven Suchgruppen aus der
+PostgreSQL-Tabelle `JobGroup` und lädt die kombinierten Suchseiten per HTTP.
+Ohne aktive Kombination sendet er keine Suchanfragen.
+
+Der Import berechnet die Seitenzahl aus Trefferzahl und Seitengröße. Fehlen
 Metadaten, wertet er die sichtbare Trefferzahl und die Seitennavigation aus.
 Ohne Navigation gilt eine einzelne Seite nur bei exakt passender Linkzahl als vollständig.
 Unlesbare Seiten, falsche Seiten, wiederholte Ergebnisse oder mehr als 1.000 Seiten
@@ -15,25 +13,41 @@ Danach folgt die nächste Gruppe. Der gesamte Lauf bleibt als fehlgeschlagen mar
 
 ## Kombinierte Suche
 
-Super-Admins können unter „Such-URLs“ zwei Arten von Gruppen anlegen.
+Unter „Suchgruppen“ können alle Benutzer zwei Arten von Gruppen anlegen.
 Eine große Gruppe erhält einen Namen und eine StepStone-Ergebnis-URL mit den
 gewünschten Filtern. Eine kleine Gruppe enthält den genauen Suchtext, etwa
 `+Java +Spring +Boot`. Beim Start kombiniert der Import jede aktive kleine
 Gruppe mit jeder aktiven großen Gruppe desselben Kontos. Wird eine Seite
-vollständig deaktiviert, gibt es keine Kombinationen. Aktive Einzel-URLs
-laufen weiterhin separat. Die Kontolimits regulärer Benutzer bleiben erhalten.
+vollständig deaktiviert, gibt es keine Kombinationen.
 
 Die Vorlage kann einen Beispielbegriff enthalten. Der Import ersetzt ihn im
 Pfad und im Parameter `q`, behält Ortsangaben wie `/in-ulm`, den Homeoffice-Pfad
 und Filter wie `radius` oder `fre` bei und steuert `page` selbst. Der Schalter
 „Neueste zuerst“ setzt zentral `orderByField=date` für alle Kombinationen
 des Kontos. Ausgeschaltet entfällt dieser Parameter auch bei sortierten Vorlagen.
-Der Abrufstand einzelner Kombinationen ist im Importprotokoll sichtbar.
+Die Tabelle „Letzte Abrufe“ zeigt je Kombination den letzten gespeicherten
+Abruf mit Zeitpunkt in Berliner Zeit, Treffern, Seiten und Vollständigkeit.
+Unter den Gruppen stehen die neuesten Abrufe zuerst. Ab der Migration
+`20261215180000_combination_request_url` speichert der Import die vollständige
+URL der ersten Seite mit den beim Abruf verwendeten Filtern. Bei älteren
+Einträgen erscheint der Link erst nach einem erneuten Abruf. Auch deaktivierte Kombinationen behalten
+ihren letzten Stand. Treffer können in mehreren Kombinationen vorkommen.
+Die Zahl der neu gespeicherten Stellen gilt für den gesamten Durchlauf.
+
+Vor der Umstellung den alten Importdienst beenden und die Migrationen anwenden.
+`20261215160000_combined_search_results` legt die Tabelle für die Abrufe an.
+Sie füllt sich ab dem nächsten Durchlauf mit dem aktualisierten Importdienst.
+`20261215170000_remove_single_searches` entfernt die Einzel-URLs samt ihren
+Abrufständen. Gespeicherte Stellen und bestehende Gruppen bleiben erhalten.
 
 Neue Stellen speichern alle großen Gruppen, über die sie gefunden werden.
 Deaktivierte Bereiche bleiben zum Filtern früherer Funde verfügbar.
 Beim Wiederfund einer Bestandsstelle ergänzt der Import fehlende Suchbereiche
 und fehlende Datumsangaben. Andere Bestandsstellen bleiben unverändert.
+Liefert etwa die Suche für Ulm und die für Baden-Württemberg dieselbe Anzeige,
+erscheint sie unter „Große Gruppe“ in beiden Filtern und in der Gesamtliste nur
+einmal. Maßgeblich sind die Treffer der jeweiligen StepStone-Vorlage einschließlich
+ihres Suchradius. Gruppennamen allein lösen keine geografische Zuordnung aus.
 Der Import liest Veröffentlichungs- und Ablaufzeitpunkt aus den
 zugehörigen StepStone-Daten, sofern eindeutig vorhanden. In „Stellen“ lassen
 sich Status, Bereich und Zeitraum kombinieren. Die separate Sortierung nach
@@ -42,7 +56,7 @@ stehen bei Veröffentlichungssortierung zuletzt und fehlen bei Zeitfiltern.
 
 ## Kleine Gruppen per CSV
 
-Unter „Such-URLs“ können Super-Admins eine UTF-8-CSV mit einer Spalte importieren.
+Unter „Suchgruppen“ können Super-Admins eine UTF-8-CSV mit einer Spalte importieren.
 Die erste Zeile „Suchgruppe“ ist optional. Neue Einträge sind aktiv.
 Alternativ den gesamten Tab „StepStone Suchgruppen“ als CSV herunterladen.
 Der Import liest dort nur die Zeilen unter „Kleine Gruppen · Suchbegriffe“
@@ -65,46 +79,12 @@ npx prisma migrate deploy
 npx prisma generate
 ```
 
-## Such-URLs verwalten
+## Kontingente
 
-Neue Such-URLs lassen sich nach der Anmeldung direkt auf der Seite „Such-URLs“
-hinzufügen. Die Eingabe wird im Browser und in der API mit demselben Schema
-geprüft. Vorhandene Einträge bleiben unverändert. Alternativ per Kommandozeile:
-
-```bash
-npm run jobs:search:add -- 'https://www.stepstone.de/jobs/typescript' 'BENUTZER_ID'
-```
-
-Der Befehl prüft die Adresse der unterstützten Jobbörse, entfernt `page` und das Fragment und
-speichert die URL mit `active = true`. Eine bereits vorhandene, deaktivierte
-Suche wird nicht automatisch reaktiviert. Reguläre Konten (`USER`) dürfen eine Suchgruppe
-besitzen, auch deaktivierte Gruppen zählen mit. Die vorhandene Gruppe kann bearbeitet
-werden. `SUPER_ADMIN` darf beliebig viele Suchgruppen anlegen.
-
-Reguläre Konten speichern höchstens 100 Stellen insgesamt, unabhängig vom
-Status. Das Limit gilt für manuelle und regelmäßige Importe. Bei ausgeschöpftem Limit
-werden keine weiteren Seiten abgerufen. Bestehende Daten werden nicht gelöscht;
-bei einem Bestandskonto mit mehreren Gruppen wird nur die erste aktive Gruppe nach ID
-verarbeitet. Die Begrenzung gilt auch beim Hinzufügen per CLI. Gleichzeitige Schreibvorgänge
-werden pro Benutzer über eine Datenbanksperre serialisiert. `SUPER_ADMIN` ist von diesen
-Kontingenten ausgenommen. Seine aktiven Gruppen werden nacheinander verarbeitet.
-
-Im lokalen Compose-Container funktioniert derselbe Befehl ohne npm:
-
-```bash
-docker compose --env-file .env.local -f services/development/scripts/compose.dev.yml exec jobs node scripts/jobs/add-search.mjs 'https://www.stepstone.de/jobs/typescript'
-```
-
-Alternativ direkt in PostgreSQL verwalten:
-
-```sql
-SELECT "id", "url", "active" FROM "JobSearch" ORDER BY "id";
-UPDATE "JobSearch" SET "active" = false WHERE "id" = 1;
-UPDATE "JobSearch" SET "active" = true WHERE "id" = 1;
-```
-
-Die Suchaufträge sind unabhängig von den gespeicherten Anzeigen. Ein
-Deaktivieren oder Löschen eines Suchauftrags entfernt keine Anzeigen.
+Reguläre Konten dürfen eine große und eine kleine Gruppe sowie insgesamt
+100 Stellen speichern. Auch inaktive Gruppen und Stellen mit jedem Status
+zählen mit. Die Anwendung sichert die Grenzen durch Datenbanksperren ab.
+Super-Admins sind von diesen Kontingenten ausgenommen.
 
 ## Import ausführen
 
@@ -120,7 +100,7 @@ Fortlaufender Import zu den pro Benutzer gespeicherten täglichen Suchzeiten:
 npm run jobs:watch
 ```
 
-Auf „Such-URLs“ fordert „Alle Suchgruppen jetzt durchsuchen“ zusätzlich einen
+Auf „Suchgruppen“ fordert „Alle Suchgruppen jetzt durchsuchen“ zusätzlich einen
 Durchlauf an. Die API speichert den Auftrag in `JobImportState`; der laufende
 Importdienst prüft im Leerlauf alle fünf Sekunden auf neue Aufträge. Wiederholte
 Anfragen während eines angeforderten oder laufenden Imports werden zusammengefasst.
@@ -145,20 +125,18 @@ werden nicht automatisch verfolgt. Bei einer Zeitüberschreitung (60 Sekunden je
 Abruf einschließlich Antwortinhalt) wird diese Suchgruppe sofort beendet, ohne
 weitere Wiederholung oder Abruf späterer Seiten. Danach folgt die nächste Gruppe.
 
-Pro Gruppe werden der letzte Abrufzeitpunkt, die gemeldete Gesamttrefferzahl,
+Pro Kombination werden der letzte Abrufzeitpunkt, die gemeldete Gesamttrefferzahl,
 die Gesamtseitenzahl, vollständig erfasste Seiten und die Anzahl eindeutiger
 Links dieses Durchlaufs gespeichert. Ein Timeout auf Seite 7 kann beispielsweise
 „6 von 11 Seiten, 150 von 266 Treffern erfasst – Unvollständig“ ergeben. Bereits
 bekannte Links zählen zu den erfassten Treffern; die Zahl neuer Datenbankeinträge
 wird separat im Importstatus geführt. Scheitert bereits Seite 1, sind die
-Gesamtzahlen unbekannt. Alte Abrufe ohne diese Messwerte zeigen weiterhin ihre
-bisherige Trefferzahl; zusätzliche Details entstehen beim nächsten Abruf.
+Gesamtzahlen unbekannt.
 
 Bereits gespeicherte Stellen bleiben erhalten. Ein Durchlauf mit unvollständigen
 Gruppen bleibt als fehlgeschlagen gekennzeichnet. Ein neuer Durchlauf beginnt
 wieder bei Seite 1 und erfolgt im nächsten Intervall oder auf manuelle Anforderung.
-Die Migration `20261115220000_search_progress` muss vor dem Update von Next.js und
-Importdienst angewendet werden. Beenden mit Strg+C.
+Der Importdienst lässt sich mit Strg+C beenden.
 
 Suchaufträge und Stellenanzeigen werden über Prisma verwaltet, mit demselben
 Schema wie in Next.js. Der Container erzeugt seinen Prisma Client beim Build.
@@ -177,7 +155,7 @@ bereits gespeicherte Datumsangaben bleiben erhalten. Nur neue Stellen zählen
 als neu eingefügt. Bereits gespeicherte Seiten bleiben bei einem
 späteren Fehler erhalten; ein erneuter Durchlauf ergänzt fehlende Links.
 
-In der Tabelle „Such-URLs“ schaltet „Deaktivieren“ eine Suchgruppe auf inaktiv;
+Auf „Suchgruppen“ schaltet „Deaktivieren“ eine Suchgruppe auf inaktiv;
 „Aktivieren“ nimmt sie wieder in künftige Importe auf. Der Zustand bleibt beim
 Neuladen erhalten. Gespeicherte Stellen und die Werte des letzten
 Abrufs bleiben unverändert. Ein bereits gestarteter Abruf wird nicht abgebrochen.
@@ -197,7 +175,7 @@ Die Liste aktualisiert sich beim erneuten Laden der Seite.
 
 Der Docker-Build verwendet das Ziel `jobs` in `services/Dockerfile` und startet
 Node direkt als Benutzer `node`. Ein zusätzlicher Cron-Dienst ist nicht nötig.
-Die Such-URLs werden zur Laufzeit aus PostgreSQL gelesen.
+Die Suchgruppen werden zur Laufzeit aus PostgreSQL gelesen.
 
 Lokaler Start nach Anwendung der Migration auf die lokale Datenbank, aus dem
 Projektverzeichnis mit `POSTGRES_PASSWORD` in `.env.local`:
@@ -263,12 +241,6 @@ Importdienst müssen gemeinsam auf die neue Version aktualisiert werden. Vor der
 Migration den alten Importdienst beenden. Weitere Benutzer erst anlegen, wenn
 alle alten Anwendungsinstanzen ersetzt sind. Für Next.js bleibt `start-first`
 unverändert.
-
-Das CLI zum Hinzufügen einer Suche verlangt die Benutzer-ID:
-
-```sh
-npm run jobs:search:add -- 'SUCH_URL' 'BENUTZER_ID'
-```
 
 Auf „Dashboard“ legt jeder Benutzer seine tägliche Suchzeit fest. Sie gilt in
 Europe/Berlin einschließlich Sommer- und Winterzeit. Ohne Uhrzeit gibt es keinen
