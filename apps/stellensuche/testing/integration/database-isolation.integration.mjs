@@ -127,6 +127,14 @@ test("Eine Datenbank: Bestandsumzug und gegenseitige Schema-Isolation", { timeou
   assert.throws(() => sql("move-stellensuche.sql"));
   assert.deepEqual((await admin.query('SELECT * FROM public."JobListing" ORDER BY "id"')).rows, before.rows);
   await admin.query("DROP TABLE stellensuche.belegt");
+
+  await admin.query('ALTER TABLE public."JobCombinationResult" RENAME TO fehlend');
+  assert.throws(() => sql("move-stellensuche.sql"));
+  await admin.query('ALTER TABLE public.fehlend RENAME TO "JobCombinationResult"');
+  await admin.query('CREATE TABLE public."JobSearch" (id integer)');
+  assert.throws(() => sql("move-stellensuche.sql"));
+  await admin.query('DROP TABLE public."JobSearch"');
+
   sql("move-stellensuche.sql");
   sql("move-stellensuche.sql");
   sql("provision-app.sql");
@@ -146,6 +154,9 @@ test("Eine Datenbank: Bestandsumzug und gegenseitige Schema-Isolation", { timeou
   });
   assert.ok(inserted.id > before.rows[0].id);
   assert.equal(await prisma.jobListing.count(), 2);
+  assert.equal(await prisma.jobAvailability.count(), 0);
+  assert.equal(await prisma.jobGroup.count(), 0);
+  assert.equal(await prisma.jobCombinationResult.count(), 0);
 
   sql("provision-app.sql", "andere_anwendung");
   const first = new pg.Client({ connectionString: url("stellensuche_app", "stellensuche") });
