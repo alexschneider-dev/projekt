@@ -18,7 +18,10 @@ export type StopJobImportResult = Awaited<ReturnType<typeof stopJobImport>>;
 export type RequestJobImportResult = Awaited<ReturnType<typeof requestJobImport>>;
 
 export type JobsPageResult = {
-  items: JobLink[];
+  items: (JobLink & {
+    publishedAt?: string;
+    validThrough?: string;
+  })[];
   page: number;
   pageSize: number;
   total: number;

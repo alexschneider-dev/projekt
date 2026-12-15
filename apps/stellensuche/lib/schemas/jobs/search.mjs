@@ -16,3 +16,19 @@ export const jobSearchUrlSchema = z.string().trim().url().refine((value) => {
   url.hash = "";
   return url.href;
 });
+
+// Der Vorlagenlink liefert Ort und Filter. Der Suchtext ersetzt den Beispielbegriff
+// sowohl im Pfad als auch im Parameter q.
+export function combineSearchUrl(template, term, newestFirst = true) {
+  const url = new URL(jobSearchUrlSchema.parse(template));
+  const parts = url.pathname.slice("/jobs/".length).split("/").filter(Boolean);
+  const remote = parts[0] === "home-office" ? parts.shift() : undefined;
+  const place = parts.at(-1)?.startsWith("in-") ? parts.pop() : undefined;
+  const slug = term.trim().toLowerCase().replaceAll(".", "").replaceAll('"', "")
+    .split(/\s+/).map(encodeURIComponent).join("-");
+  url.pathname = ["/jobs", remote, slug, place].filter(Boolean).join("/");
+  if (newestFirst) url.searchParams.set("orderByField", "date");
+  else url.searchParams.delete("orderByField");
+  url.searchParams.set("q", term.trim());
+  return jobSearchUrlSchema.parse(url.href);
+}

@@ -36,7 +36,41 @@ export const jobSearchParamsSchema = z.object({
 
 export const jobStatusSchema = z.enum(JobStatus, { error: ERROR_JOBS.INVALID_STATUS.message });
 
+export const jobPeriodSchema = z.enum([
+  "1",
+  "3",
+  "7",
+  "14",
+  "30",
+], { error: ERROR_JOBS.INVALID_PERIOD.message });
+
+export const jobGroupSchema = z.object({
+  title: jobSearchSchema.shape.title,
+  template: z.union([
+    z.literal(""),
+    jobSearchSchema.shape.url,
+  ]),
+}).strict();
+
+export const groupToggleSchema = jobSearchStatusSchema.extend({
+  id: z.number().int().positive(),
+});
+
+export type GroupInput = z.input<typeof jobGroupSchema>;
+export const groupSettingsSchema = z.union([
+  groupToggleSchema,
+  z.object({ newestFirst: z.boolean() }).strict(),
+]);
+export type GroupToggle = z.output<typeof groupSettingsSchema>;
+
 export const jobsQuerySchema = z.object({
+  scope: z.string().regex(/^[1-9]\d{0,9}$/, ERROR_JOBS.INVALID_SEARCH_ID.message)
+    .refine(value => Number(value) <= 2147483647, ERROR_JOBS.INVALID_SEARCH_ID.message).optional(),
+  sort: z.enum([
+    "newest",
+    "oldest",
+  ], { error: ERROR_JOBS.INVALID_SORT.message }).optional(),
+  days: jobPeriodSchema.optional(),
   status: jobStatusSchema.optional(),
   page: z.string({ error: ERROR_JOBS.INVALID_PAGE.message }).regex(/^[1-9]\d*$/, ERROR_JOBS.INVALID_PAGE.message)
     .default("1")

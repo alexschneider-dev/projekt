@@ -13,6 +13,32 @@ Unlesbare Seiten, falsche Seiten, wiederholte Ergebnisse oder mehr als 1.000 Sei
 beenden die betroffene Gruppe. Bereits erfasste Seiten bleiben gespeichert.
 Danach folgt die nächste Gruppe. Der gesamte Lauf bleibt als fehlgeschlagen markiert.
 
+## Kombinierte Suche
+
+Super-Admins können unter „Such-URLs“ zwei Arten von Gruppen anlegen.
+Eine große Gruppe erhält einen Namen und eine StepStone-Ergebnis-URL mit den
+gewünschten Filtern. Eine kleine Gruppe enthält den genauen Suchtext, etwa
+`+Java +Spring +Boot`. Beim Start kombiniert der Import jede aktive kleine
+Gruppe mit jeder aktiven großen Gruppe desselben Kontos. Wird eine Seite
+vollständig deaktiviert, gibt es keine Kombinationen. Aktive Einzel-URLs
+laufen weiterhin separat. Die Kontolimits regulärer Benutzer bleiben erhalten.
+
+Die Vorlage kann einen Beispielbegriff enthalten. Der Import ersetzt ihn im
+Pfad und im Parameter `q`, behält Ortsangaben wie `/in-ulm`, den Homeoffice-Pfad
+und Filter wie `radius` oder `fre` bei und steuert `page` selbst. Der Schalter
+„Neueste zuerst“ setzt zentral `orderByField=date` für alle Kombinationen
+des Kontos. Ausgeschaltet entfällt dieser Parameter auch bei sortierten Vorlagen.
+Der Abrufstand einzelner Kombinationen ist im Importprotokoll sichtbar.
+
+Neue Stellen speichern alle großen Gruppen, über die sie gefunden werden.
+Deaktivierte Bereiche bleiben zum Filtern früherer Funde verfügbar.
+Bestandsstellen vor der Migration bleiben ohne nachträgliche Zuordnung.
+Für neue Links liest der Import Veröffentlichungs- und Ablaufzeitpunkt aus den
+zugehörigen StepStone-Daten, sofern eindeutig vorhanden. In „Stellen“ lassen
+sich Status, Bereich und Zeitraum kombinieren. Die separate Sortierung nach
+Fund oder Veröffentlichung ändert keine Importparameter. Undatierte Stellen
+stehen bei Veröffentlichungssortierung zuletzt und fehlen bei Zeitfiltern.
+
 ## Start
 
 Befehle im Projektverzeichnis ausführen. Die Next.js-Umgebungsdateien werden

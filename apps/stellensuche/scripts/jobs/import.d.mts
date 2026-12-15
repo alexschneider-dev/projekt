@@ -13,7 +13,16 @@ type ImportResult = { skipped: true } | {
 type LockClient = {
   query(query: string, values: number[]): Promise<{ rows: { locked?: boolean }[] }>;
 };
-export function saveNewUrls(database: Database, urls: string[], userId: string): Promise<number>;
+export function saveNewUrls(
+  database: Database,
+  urls: string[],
+  userId: string,
+  dates?: ReadonlyMap<string, {
+    publishedAt?: Date;
+    validThrough?: Date;
+  }>,
+  scopeId?: number
+): Promise<number>;
 export function importJobs(
   database: Database,
   lockClient: LockClient,

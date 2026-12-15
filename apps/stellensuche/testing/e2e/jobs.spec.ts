@@ -520,3 +520,95 @@ test("Laufende Hauptsuche stoppen und den bestätigten Stopp anzeigen", async ({
   await page.reload();
   await expect(page.getByText("Suche gestoppt. 3 neue Stellen wurden bis dahin gespeichert.")).toBeVisible();
 });
+
+test("Veröffentlichung filtern und getrennt sortieren, Altbestand ohne Datum erhalten", async ({
+  page,
+  database,
+  createAccount,
+}) => {
+  const account = await createAccount();
+  await login(page.request, account.email);
+  const marker = randomUUID();
+  const data = [null, 48, 1].map((hours) => ({
+    userId: account.id,
+    url: `https://www.stepstone.de/stellenangebote--${marker}--${hours}.html`,
+    publishedAt: hours === null ? null : new Date(Date.now() - hours * 3600000),
+    validThrough: hours === null ? null : new Date(Date.now() + 86400000),
+  }));
+  await database.jobListing.createMany({ data });
+
+  await page.goto(ROUTES.jobs);
+  const links = page.locator(`td a[href*="${marker}"]`);
+  await expect(links).toHaveCount(3);
+  await expect(page.getByText(/Veröffentlicht am/)).toHaveCount(2);
+  await expect(page.getByText(/Gültig bis/)).toHaveCount(2);
+  await page.getByRole("button", { name: /^Sortierung/ }).click();
+  await page.getByRole("button", { name: "Älteste Veröffentlichungen zuerst" }).click();
+  await expect(links.first()).toHaveAttribute("href", data[1]!.url);
+  await expect(links.last()).toHaveAttribute("href", data[0]!.url);
+  await page.getByLabel("Veröffentlicht", { exact: true }).selectOption("1");
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toHaveAttribute("href", data[2]!.url);
+  await page.reload();
+  await expect(links).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^Sortierung/ })).toContainText("Älteste");
+});
+
+test("Kombinierte Gruppen aktivieren, Sortierung speichern und nach Bereich filtern", async ({
+  page,
+  database,
+  createAccount,
+}) => {
+  const account = await createAccount({ role: "SUPER_ADMIN" });
+  await login(page.request, account.email);
+  await page.goto(ROUTES.jobSearches);
+  await page.getByLabel("Name des Suchbereichs").fill("Testregion");
+  await page.getByLabel("StepStone-URL mit den gewünschten Filtern").fill("https://www.stepstone.de/jobs/in-ulm?radius=100");
+  await page.getByRole("button", { name: "Große Gruppe hinzufügen" }).click();
+  const region = page.getByRole("button", { name: "Testregion" });
+  await expect(region).toBeVisible();
+  await page.getByLabel("Suchbegriffe", { exact: true }).fill("Java Spring");
+  await page.getByRole("button", { name: "Kleine Gruppe hinzufügen" }).click();
+  const term = page.getByRole("button", { name: "Java Spring" });
+  await expect(term).toBeVisible();
+  for (const toggle of [term, region]) {
+    await toggle.click();
+    await expect(page.getByText(/= 0 Kombinationen/)).toBeVisible();
+    await toggle.click();
+    await expect(page.getByText(/= 1 Kombination/)).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Neueste zuerst · Ein" }).click();
+  await expect(page.getByRole("button", { name: "Neueste zuerst · Aus" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Neueste zuerst · Aus" })).toBeVisible();
+
+  const userId = account.id;
+  const scope = await database.jobGroup.findFirstOrThrow({
+    where: {
+      userId,
+      isScope: true,
+    },
+  });
+  const base = "https://www.stepstone.de/stellenangebote--";
+  await database.jobListing.createMany({
+    data: [
+      {
+        userId,
+        url: base + "erster.html",
+        scopeIds: [scope.id],
+      },
+      {
+        userId,
+        url: base + "zweiter.html",
+      },
+    ],
+  });
+  await page.goto(ROUTES.jobs);
+  const links = page.locator(`td a[href^="${base}"]`);
+  await expect(links).toHaveCount(2);
+  await page.getByLabel("Suchbereich", { exact: true }).selectOption(String(scope.id));
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toHaveAttribute("href", base + "erster.html");
+  await page.reload();
+  await expect(links).toHaveCount(1);
+});

@@ -3,6 +3,16 @@ import type { ApiErrorDefinition } from "./types";
 
 
 export const ERROR_JOBS = {
+  INVALID_SORT: {
+    status: HTTP_STATUS.BAD_REQUEST,
+    code: "INVALID_JOB_SORT",
+    message: "Bitte wähle eine gültige Sortierung.",
+  },
+  INVALID_PERIOD: {
+    status: HTTP_STATUS.BAD_REQUEST,
+    code: "INVALID_JOB_PERIOD",
+    message: "Bitte wähle einen gültigen Veröffentlichungszeitraum.",
+  },
   AVAILABILITY_STATUS: {
     status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
     code: "JOB_AVAILABILITY_STATUS",
