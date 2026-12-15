@@ -1,0 +1,35 @@
+name: projekt-versand
+
+x-api: &api
+  init: true
+  environment:
+    VERSAND_PASSWORT: ${VERSAND_PASSWORT:?Lokale Einrichtung erforderlich}
+  networks:
+    nextjs_dev:
+      aliases: [versand-api]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/versand/health', timeout=3)"]
+    interval: 3s
+    timeout: 5s
+    retries: 20
+
+services:
+  api-dev:
+    <<: *api
+    profiles: [dev]
+    build:
+      context: .
+      target: dev
+    volumes:
+      - ./versand:/app/versand:ro
+
+  api-test:
+    <<: *api
+    profiles: [test]
+    build:
+      context: .
+      target: test
+
+networks:
+  nextjs_dev:
+    external: true

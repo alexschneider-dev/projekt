@@ -11,7 +11,7 @@
     "analyze": "npm --prefix apps/stellensuche run analyze --",
     "test:glob": "npm --prefix apps/stellensuche run test:glob --",
     "test:minimatch": "npm --prefix apps/stellensuche run test:minimatch --",
-    "audit:dependencies": "npm --prefix apps/shared run audit:dependencies && npm --prefix apps/stellensuche run audit:dependencies && npm --prefix apps/marketplace run audit:dependencies && npm --prefix apps/bestellungen run audit:dependencies && npm --prefix apps/lagerverwaltung-angular run audit:dependencies && npm --prefix apps/bestellungen-nuxt run audit:dependencies",
+    "audit:dependencies": "npm --prefix apps/shared run audit:dependencies && npm --prefix apps/stellensuche run audit:dependencies && npm --prefix apps/marketplace run audit:dependencies && npm --prefix apps/bestellungen run audit:dependencies && npm --prefix apps/lagerverwaltung-angular run audit:dependencies && npm --prefix apps/bestellungen-nuxt run audit:dependencies && npm --prefix apps/versand run audit:dependencies",
     "auth:create-user:marketplace": "npm --prefix apps/marketplace run auth:create-user --",
     "auth:create-user:stellensuche": "npm --prefix apps/stellensuche run auth:create-user --",
     "auth:create-user": "npm --prefix apps/stellensuche run auth:create-user --",
@@ -84,6 +84,11 @@
     "audit:dependencies:bestellungen-nuxt": "npm --prefix apps/bestellungen-nuxt run audit:dependencies",
     "setup:bestellungen-nuxt": "npm --prefix apps/bestellungen-nuxt ci --ignore-scripts",
     "test:lokal:lagerverwaltung-angular": "npm --prefix apps/lagerverwaltung-angular run test:lokal",
-    "test:lokal:bestellungen-nuxt": "npm --prefix apps/bestellungen-nuxt run test:lokal"
+    "test:lokal:bestellungen-nuxt": "npm --prefix apps/bestellungen-nuxt run test:lokal",
+    "dev:versand": "bash apps/versand/scripts/local.sh dev",
+    "test:betrieb:versand": "bash apps/versand/scripts/local.sh test",
+    "stop:versand": "bash apps/versand/scripts/local.sh stop",
+    "test:lokal:versand": "python3 apps/versand/tests/lokal.py",
+    "check:versand": "bash apps/versand/scripts/local.sh check"
   }
 }
