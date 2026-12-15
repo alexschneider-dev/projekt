@@ -26,6 +26,7 @@ model User {
   jobs           JobListing[]
   searches       JobSearch[]
   importState    JobImportState?
+  availability   JobAvailability?
 }
 
 model PendingRegistration {
@@ -97,4 +98,22 @@ model JobImportState {
   finishedAt    DateTime?
   succeeded     Boolean?
   inserted      Int       @default(0)
+}
+
+model JobAvailability {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  runId     String   @default(uuid())
+  nextAllowedAt DateTime
+  jobIds    Int[]
+  total     Int
+  processed Int      @default(0)
+  expired   Int      @default(0)
+  unclear   Int      @default(0)
+  active    Boolean  @default(true)
+  stopped   Boolean  @default(false)
+  blocked   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@index([active, updatedAt])
 }

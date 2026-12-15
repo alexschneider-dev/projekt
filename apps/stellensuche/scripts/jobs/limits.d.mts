@@ -16,3 +16,8 @@ export function userLimits(database: Database, userId: string): Promise<{
   jobs: number
 }>;
 export function remainingJobCapacity(database: Database, userId: string): Promise<number>;
+export function withUserLock<T>(
+  database: Database,
+  userId: string,
+  action: (transaction: Prisma.TransactionClient) => Promise<T>
+): Promise<T>;

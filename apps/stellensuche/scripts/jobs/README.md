@@ -243,3 +243,25 @@ aktuell fälligen Termine und manuellen Aufträge.
 Bei der Zeitumstellung wird eine fehlende Uhrzeit (etwa 02:30 Uhr) zur nächsten gültigen
 Minute ausgeführt (03:00 Uhr). Eine doppelt vorkommende Uhrzeit läuft nur einmal.
 Bei HTTP 403/429 pausiert der Dienst weiterhin 24 Stunden.
+
+## Verfügbarkeit manuell prüfen
+
+Nach der Migration `20261215120000_job_availability` verarbeitet der laufende
+Importdienst (`npm run jobs:watch`) auch Prüfaufträge. Auf „Stellen“ erfasst
+„Alle Pending-Stellen prüfen“ einmalig die IDs aller eigenen Pending-Stellen.
+Filter und Seitenzahl spielen dabei keine Rolle. Später hinzugefügte Stellen
+kommen beim nächsten manuellen Start an die Reihe. Der Dienst speichert den
+Fortschritt nach jeder Stelle und setzt offene Aufträge nach einem Neustart fort.
+Pro Benutzer ist ein Start pro Kalendertag in Europe/Berlin möglich. Die nächste
+Freigabe ist um Mitternacht, auch nach einem Stopp oder einer Sperre durch
+StepStone. Ein Stopp erhält bisherige Änderungen. Laufende Prüfungen können
+über Mitternacht hinaus weiterlaufen und verhindern parallele Starts.
+Ohne offene Stellen wird kein Tageskontingent verbraucht.
+
+Vor jedem Abruf wartet der Dienst zufällig fünf bis zehn Sekunden. Suchaufträge
+haben zwischen den Abrufen Vorrang. Prüfung und Suche teilen die Importsperre,
+die Wiederholungen mit `Retry-After` und die 24-stündige Dienstpause bei HTTP 403
+oder anhaltendem HTTP 429. Der betroffene Prüfauftrag endet in diesem Fall.
+HTTP 404 und 410 sowie eindeutige Ablaufhinweise in Seitentitel oder Hauptüberschrift
+führen zu „Ausgelaufen“, sofern die Stelle weiterhin auf „Pending“ steht.
+Unklare Antworten, Weiterleitungen und Zeitüberschreitungen ändern den Status nicht.
