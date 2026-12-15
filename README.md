@@ -5,6 +5,7 @@ Infrastruktur. Alle Bereiche werden in einem Git-Repository versioniert.
 
 ```text
 apps/
+  versand/                 Lokale Versandverwaltung mit Python, FastAPI und Alembic
   lagerverwaltung-angular/  Angular-Frontend für die Lagerverwaltung
   bestellungen-nuxt/        Vue-Frontend mit Nuxt für die Bestellverwaltung
   lagerverwaltung/         Lokale Spring-Boot-API mit Java 21, Kafka und Redis
@@ -20,6 +21,13 @@ infrastructure/
 production/                Zentrale Bereitstellung und Betriebsparameter
 docs/                     Übergreifende Entwicklungs- und Betriebsanleitungen
 ```
+
+## Lokale Versandverwaltung
+
+Die [FastAPI-Anwendung](apps/versand/README.md) startet mit `npm run dev:versand`
+oder `npm run test:betrieb:versand`. Über [Swagger UI](https://localhost/versand/docs)
+lassen sich Testsendungen anlegen und Statuswechsel prüfen. Die Anwendung läuft
+unabhängig von der Bestellverwaltung und wird ausschließlich lokal betrieben.
 
 ## Lokale Frontends
 

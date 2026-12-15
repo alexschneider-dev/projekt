@@ -1,0 +1,9 @@
+*
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!migrationen
+!versand
+!tests
+**/__pycache__
+!package*.json
