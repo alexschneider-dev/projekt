@@ -11,6 +11,7 @@ import {
   jobsQueryKey,
 } from "@/lib/jobs/query-keys";
 import { jobsQuerySchema } from "@/lib/schemas/jobs/jobs.schema";
+import type { JobsSearchParams } from "@/lib/types/jobs";
 import { JobsContent } from "./jobs-content";
 
 
@@ -19,7 +20,7 @@ export async function JobLinks({
   searchParams,
 }: {
   userId: string;
-  searchParams: Awaited<PageProps<"/stellen">["searchParams"]>;
+  searchParams: JobsSearchParams;
 }) {
   const params = Object.fromEntries(Object.entries(searchParams).map(([
     key,
