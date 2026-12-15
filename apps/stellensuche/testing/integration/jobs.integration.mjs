@@ -7,6 +7,7 @@ import {
   loadImportUsers,
   claimScheduledImport,
 } from "../../scripts/jobs/schedule.mjs";
+import { JOB_ERRORS } from "../../scripts/jobs/errors/index.mjs";
 import { importJobs } from "../../scripts/jobs/import.mjs";
 import {
   addSearchUrl,
@@ -136,36 +137,42 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
         await client.query("SELECT pg_advisory_unlock(74195621)");
       }
 
-      const beforeFailure = await database.jobSearch.findUniqueOrThrow({
-        where: {
-          userId_url: {
-            userId,
-            url: search
+      // Unterschiedliche Abbruchseiten verhindern, dass ein alter Teilstand den Test erfüllt.
+      for (const failedPage of [
+        2,
+        3,
+      ]) {
+        const followingPages = [];
+        const loadWithFailure = async (url) => {
+          const page = Number(url.searchParams.get("page"));
+          if (url.pathname === "/jobs/neu") {
+            followingPages.push(page);
+            return pageHtml(page, page + 10);
           }
-        }
-      });
-      await assert.rejects(importJobs(database, client, async (url) => {
-        return url.searchParams.get("page") === "1" ? pageHtml(1, 1) : "ungültige Antwort";
-      }, userId));
-      assert.deepEqual(await database.jobSearch.findUniqueOrThrow({
-        where: {
-          userId_url: {
-            userId,
-            url: search
-          }
-        }
-      }), beforeFailure);
-      assert.equal((await database.jobImportState.findUniqueOrThrow({ where: { userId } })).succeeded, false);
-      await assert.rejects(importJobs(database, client, async (url) => {
-        if (url.searchParams.get("page") === "2") throw new DOMException("", "TimeoutError");
-        return pageHtml(1, 1);
-      }, userId));
-      const partial = await database.jobSearch.findUniqueOrThrow({ where: { id: recorded.id } });
-      assert.equal(partial.lastResultCount, 55);
-      assert.equal(partial.lastTotalPages, 3);
-      assert.equal(partial.lastScannedPages, 1);
-      assert.equal(partial.lastScannedCount, 1);
-      assert.equal(partial.lastScanComplete, false);
+
+          if (page !== failedPage) return pageHtml(page, page);
+          if (failedPage === 2) return "ungültige Antwort";
+          throw new DOMException("", "TimeoutError");
+        };
+
+        await assert.rejects(importJobs(database, client, loadWithFailure, userId), { message: JOB_ERRORS.partial });
+        const state = await database.jobImportState.findUniqueOrThrow({ where: { userId } });
+        assert.equal(state.succeeded, false);
+
+        const partial = await database.jobSearch.findUniqueOrThrow({ where: { id: recorded.id } });
+        assert.equal(partial.lastResultCount, 55);
+        assert.equal(partial.lastTotalPages, 3);
+        assert.equal(partial.lastScannedPages, failedPage - 1);
+        assert.equal(partial.lastScannedCount, failedPage - 1);
+        assert.equal(partial.lastScanComplete, false);
+
+        assert.deepEqual(followingPages, [
+          1,
+          2,
+          3,
+        ]);
+      }
+
       await importJobs(database, client, async () => JSON.stringify({
         searchResultsDisplayedPageNumber: 1,
         searchResultsTotalJobCount: 0,
