@@ -48,6 +48,16 @@ export const ERROR_JOBS = {
     code: "JOB_IMPORT_FAILED",
     message: "Der letzte Import ist fehlgeschlagen. Bereits gespeicherte Stellen bleiben erhalten.",
   },
+  GROUP_CSV_CONTENT: {
+    status: HTTP_STATUS.BAD_REQUEST,
+    code: "INVALID_GROUP_CSV",
+    message: "Bitte eine UTF-8-CSV mit einer kleinen Suchgruppe pro Zeile (maximal 200 Zeichen) oder das Blatt „StepStone Suchgruppen“ hochladen.",
+  },
+  GROUP_CSV_LIMIT: {
+    status: HTTP_STATUS.BAD_REQUEST,
+    code: "GROUP_CSV_LIMIT",
+    message: "Die CSV darf höchstens 10.000 kleine Suchgruppen enthalten.",
+  },
   CSV_FILE: {
     status: HTTP_STATUS.BAD_REQUEST,
     code: "INVALID_JOBS_CSV_FILE",

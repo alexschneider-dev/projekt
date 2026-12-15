@@ -3,6 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
+import { GroupCsvUpload } from "./job-csv-upload";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { Input } from "@/components/ui/input";
@@ -151,6 +152,7 @@ export function JobGroups() {
           >
             <h3>{scope ? "Große Gruppen · Suchbereiche" : "Kleine Gruppen · Suchbegriffe"}</h3>
             <GroupForm scope={scope} />
+            {!scope && <GroupCsvUpload />}
             {groups.filter(group => group.isScope === scope).map(group => (
               <div
                 key={group.id}

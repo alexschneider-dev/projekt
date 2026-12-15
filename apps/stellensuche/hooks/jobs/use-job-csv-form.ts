@@ -8,24 +8,22 @@ import {
 } from "@/lib/schemas/jobs/csv.schema";
 import { useAppMutation } from "@/lib/query/use-app-mutation";
 import { fetchJson } from "@/lib/http/fetch-json";
-import { ROUTES } from "@/lib/constants/routes";
-import type { ApplyJobsCsvResult } from "@/lib/types/jobs";
 import { ApiError } from "@/lib/http/api-error";
 import { ERROR_API } from "@/lib/http/errors";
 
 
-export function useJobCsvForm() {
+export function useJobCsvForm<Result>(route: string, queryKey: string) {
   const form = useForm<JobCsvInput>({ resolver: zodResolver(jobCsvSchema) });
-  const mutation = useAppMutation<ApplyJobsCsvResult, JobCsvInput>({
+  const mutation = useAppMutation<Result, JobCsvInput>({
     mutationFn: ({ file }) => {
       const body = new FormData();
       body.append("file", file);
-      return fetchJson(ROUTES.jobsCsvApi, {
+      return fetchJson(route, {
         method: "POST",
         body,
       });
     },
-    invalidateKeys: [["jobs"]],
+    invalidateKeys: [[queryKey]],
   });
   const submit = form.handleSubmit(async (values) => {
     form.clearErrors("root");

@@ -18,6 +18,7 @@ export const ROUTES = {
   dashboard: "/dashboard",
   jobs: "/stellen",
   jobSearches: "/such-urls",
+  jobGroupsCsvApi: "/api/jobs/groups/csv",
   jobGroupsApi: "/api/jobs/groups",
   jobsApi: "/api/jobs",
   jobsImportApi: "/api/jobs/import",

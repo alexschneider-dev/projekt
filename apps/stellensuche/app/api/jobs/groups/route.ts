@@ -5,6 +5,7 @@ import {
   successResponse,
 } from "@/lib/http";
 import { checkApiRequest } from "@/lib/http/checks";
+import { createTerms } from "@/lib/jobs/create-terms";
 import { prisma } from "@/lib/prisma";
 import {
   groupSettingsSchema,
@@ -37,6 +38,14 @@ export const POST = apiHandler(async request => {
 
   const body = await checkApiRequest(request, jobGroupSchema);
   if (!body.ok) return body.response;
+
+  if (!body.data.template) {
+    const count = await createTerms(gate.user.id, [{
+      title: body.data.title,
+      active: true,
+    }]);
+    return successResponse({ created: count > 0 });
+  }
 
   const result = await prisma.jobGroup.createMany({
     data: [{
