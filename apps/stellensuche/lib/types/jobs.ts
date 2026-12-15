@@ -17,6 +17,8 @@ export type JobImportStateResult = Awaited<ReturnType<typeof getJobImportState>>
 export type StopJobImportResult = Awaited<ReturnType<typeof stopJobImport>>;
 export type RequestJobImportResult = Awaited<ReturnType<typeof requestJobImport>>;
 
+export type JobsSearchParams = Record<string, string | string[] | undefined>;
+
 export type JobsPageResult = {
   items: (JobLink & {
     publishedAt?: string;
