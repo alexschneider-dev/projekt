@@ -14,12 +14,14 @@ import { claimScheduledImport } from "./schedule.mjs";
 import { parseSearchPage } from "./parser.mjs";
 
 
-const HTTP_STATUS = {
+export const HTTP_STATUS = {
   FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  GONE: 410,
   TOO_MANY_REQUESTS: 429,
   INTERNAL_SERVER_ERROR: 500,
 };
-const LOCK_ID = 74195621;
+export const LOCK_ID = 74195621;
 
 export function retryDelay(value, attempt, now = Date.now()) {
   if (value !== null) {

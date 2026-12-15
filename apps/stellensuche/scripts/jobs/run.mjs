@@ -4,6 +4,7 @@ import pg from "pg";
 import { PrismaClient } from "@prisma/client";
 import { JOB_ERRORS } from "./errors/index.mjs";
 import { jobErrorLog } from "./errors/log.mjs";
+import { checkNextListing } from "./availability.mjs";
 import { importJobs } from "./import.mjs";
 import {
   IMPORT_INTERVAL_MS,
@@ -18,10 +19,22 @@ async function run() {
   if (!process.env.DATABASE_URL) throw new Error(JOB_ERRORS.database);
 
   const database = new PrismaClient();
+  const once = process.argv.includes("--once");
   try {
     do {
       const users = await loadImportUsers(database);
       let blocked = false;
+      let checked = false;
+      // Zwischen zwei Prüfungen haben fällige Suchaufträge Vorrang.
+      const pending = !once && await database.jobAvailability.findFirst({
+        where: {
+          active: true,
+          user: { active: true },
+        },
+        select: { userId: true },
+      });
+      if (pending) users.push({ availability: true });
+
       for (const user of users) {
         const lockClient = new pg.Client({
           connectionString: process.env.DATABASE_URL,
@@ -36,6 +49,12 @@ async function run() {
         let phase = "Sperrverbindung aufbauen";
         try {
           await lockClient.connect();
+          if (user.availability) {
+            phase = "Verfügbarkeit prüfen";
+            checked = await checkNextListing(database, lockClient);
+            continue;
+          }
+
           phase = "Import ausführen";
           const result = await importJobs(database, lockClient, undefined, user.id, user.scheduledAt);
           console.log(result.skipped
@@ -48,7 +67,7 @@ async function run() {
             phase,
             userId: user.id,
           }));
-          if (process.argv.includes("--once")) process.exitCode = 1;
+          if (once) process.exitCode = 1;
           if (error.httpStatus === 403 || error.httpStatus === 429) {
             blocked = true;
             break;
@@ -58,11 +77,11 @@ async function run() {
         }
       }
 
-      if (process.argv.includes("--once")) break;
+      if (once) break;
       if (blocked) {
         // Eine Sperre gilt für den Dienst, nicht nur für den aktuellen Benutzer.
         await sleep(IMPORT_INTERVAL_MS);
-      } else {
+      } else if (!checked) {
         // Keine schnelle Schleife bei belegter Sperre oder lang laufenden Importen.
         await sleep(5000);
       }

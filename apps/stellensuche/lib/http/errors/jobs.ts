@@ -3,6 +3,16 @@ import type { ApiErrorDefinition } from "./types";
 
 
 export const ERROR_JOBS = {
+  AVAILABILITY_STATUS: {
+    status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
+    code: "JOB_AVAILABILITY_STATUS",
+    message: "Der Stand der Verfügbarkeitsprüfung konnte nicht geladen werden.",
+  },
+  AVAILABILITY_BLOCKED: {
+    status: HTTP_STATUS.TOO_MANY_REQUESTS,
+    code: "JOB_AVAILABILITY_BLOCKED",
+    message: "StepStone hat den Zugriff eingeschränkt. Die Prüfung wurde abgebrochen. Versuche es später erneut.",
+  },
   INVALID_SCHEDULE: {
     status: HTTP_STATUS.BAD_REQUEST,
     code: "INVALID_JOB_SCHEDULE",

@@ -20,6 +20,7 @@ export const ROUTES = {
   jobSearches: "/such-urls",
   jobsApi: "/api/jobs",
   jobsImportApi: "/api/jobs/import",
+  jobsAvailabilityApi: "/api/jobs/availability",
   jobsCsvApi: "/api/jobs/mark-csv",
   jobSearchesApi: "/api/jobs/searches",
   admin: "/admin",
