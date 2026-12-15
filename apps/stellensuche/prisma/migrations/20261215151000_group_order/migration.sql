@@ -1,0 +1,1 @@
+ALTER TABLE "JobImportState" ADD COLUMN "newestFirst" BOOLEAN NOT NULL DEFAULT true;

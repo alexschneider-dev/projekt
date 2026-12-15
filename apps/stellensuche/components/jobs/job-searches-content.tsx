@@ -4,6 +4,7 @@ import SectionWrapper from "@/components/ui/page/section-wrapper";
 import { Text } from "@/components/ui/text";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { JobGroups } from "./job-groups";
 import { JobSearchForm } from "./job-search-form";
 import { JobImportControl } from "./job-import-control";
 import { JobSearchesTable } from "./job-searches-table";
@@ -27,6 +28,7 @@ export function JobSearchesContent() {
       </Text>
       <div className="space-y-8">
         <JobImportControl />
+        <JobGroups />
         <JobSearchForm />
         {query.isPending ? (
           <Text role="status">Such-URLs werden geladen …</Text>

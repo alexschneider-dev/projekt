@@ -261,6 +261,78 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
       assert.equal(await claimScheduledImport(database, userId, due, due), true);
       assert.equal(await claimScheduledImport(database, userId, due, due), false);
       assert.deepEqual(await loadImportUsers(database, due), []);
+      await database.jobSearch.updateMany({
+        where: { userId },
+        data: { active: false },
+      });
+      const scopeIds = [];
+      for (const template of [
+        "https://www.stepstone.de/jobs/alt/in-ulm?radius=100&q=alt&page=4",
+        "https://www.stepstone.de/jobs/home-office/alt?fre=38687&q=alt",
+      ]) {
+        const scope = await database.jobGroup.create({
+          data: {
+            userId,
+            title: template,
+            template,
+            isScope: true,
+          },
+        });
+        scopeIds.push(scope.id);
+      }
+      for (const title of [
+        "+Java +Spring",
+        "+Node.js +TypeScript",
+        "Inaktiv",
+      ]) {
+        await database.jobGroup.create({
+          data: {
+            userId,
+            title,
+            isScope: false,
+            active: title !== "Inaktiv",
+          },
+        });
+      }
+      const combinations = (await loadSearchUrls(database, userId)).map(url => new URL(url));
+      assert.equal(combinations.length, 4);
+      assert.ok(combinations.every(url => url.searchParams.get("orderByField") === "date" && !url.searchParams.has("page")));
+      assert.equal(combinations[0].searchParams.get("q"), "+Java +Spring");
+      assert.equal(combinations[0].searchParams.get("radius"), "100");
+      assert.equal(combinations[1].searchParams.get("fre"), "38687");
+      assert.equal(combinations[3].pathname, "/jobs/home-office/%2Bnodejs-%2Btypescript");
+
+      const old = await database.jobListing.create({
+        data: {
+          userId,
+          url: "https://www.stepstone.de/stellenangebote--Test--991-inline.html",
+          trackScopes: false,
+        },
+      });
+      const loadGroup = async url => {
+        const page = Number(url.searchParams.get("page"));
+        return pageHtml(page, 990 + page);
+      };
+      assert.equal((await importJobs(database, client, loadGroup, userId)).inserted, 2);
+      assert.deepEqual(await database.jobListing.findUnique({ where: { id: old.id } }), old);
+      const found = await database.jobListing.findFirstOrThrow({
+        where: {
+          userId,
+          url: { contains: "--992-inline" },
+        },
+      });
+      assert.deepEqual(found.scopeIds, scopeIds);
+      await database.jobGroup.update({
+        where: { id: scopeIds[0] },
+        data: { active: false },
+      });
+      await database.jobImportState.update({
+        where: { userId },
+        data: { newestFirst: false },
+      });
+      const remaining = await loadSearchUrls(database, userId);
+      assert.equal(remaining.length, 2);
+      assert.ok(remaining.every(url => !url.includes("orderByField")));
       throw rollback;
     }, { timeout: 30_000 });
   } catch (error) {

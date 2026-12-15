@@ -7,7 +7,10 @@ import {
   useRouter,
   useSearchParams,
 } from "next/navigation";
-import { jobsQuerySchema } from "@/lib/schemas/jobs/jobs.schema";
+import {
+  jobsQuerySchema,
+  type JobsQuery,
+} from "@/lib/schemas/jobs/jobs.schema";
 import {
   createJobsQueryString,
   createQueryHref,
@@ -19,29 +22,37 @@ export function useJobsSearchParams() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const parsed = jobsQuerySchema.safeParse({
+    scope: searchParams.get("scope") ?? undefined,
+    sort: searchParams.get("sort") ?? undefined,
+    days: searchParams.get("days") ?? undefined,
     page: searchParams.get("page") ?? undefined,
     status: searchParams.get("status") ?? undefined,
   });
-  const page = parsed.success ? parsed.data.page : 1;
-  const status = parsed.success ? parsed.data.status : undefined;
+  const filters: JobsQuery = parsed.success ? parsed.data : { page: 1 };
 
   function setPage(nextPage: number, replace = false) {
-    const query = createJobsQueryString(searchParams.toString(), nextPage, status);
+    const query = createJobsQueryString(searchParams.toString(), nextPage, filters.status, filters);
     const href = createQueryHref(pathname, query);
     if (replace) router.replace(href, { scroll: false });
     else router.push(href, { scroll: false });
   }
 
-  function setStatus(value?: JobStatus) {
-    const query = createJobsQueryString(searchParams.toString(), 1, value);
+  function change(values: Partial<JobsQuery>) {
+    const next = {
+      ...filters,
+      ...values,
+    };
+    const query = createJobsQueryString(searchParams.toString(), 1, next.status, next);
     router.push(createQueryHref(pathname, query), { scroll: false });
   }
 
   return {
-    page,
+    filters,
     setPage,
-    status,
-    setStatus,
+    setStatus: (status?: JobStatus) => change({ status }),
+    setScope: (scope?: string) => change({ scope }),
+    setDays: (days?: JobsQuery["days"]) => change({ days }),
+    setSort: (sort?: JobsQuery["sort"]) => change({ sort }),
     valid: parsed.success,
   };
 }

@@ -1,0 +1,180 @@
+"use client";
+
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
+import { Input } from "@/components/ui/input";
+import { FieldError } from "@/components/ui/field";
+import {
+  Form,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormControl,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  useAddGroup,
+  useGroups,
+  useGroupSettings,
+} from "@/hooks/jobs/use-job-groups";
+import {
+  jobGroupSchema,
+  type GroupInput,
+} from "@/lib/schemas/jobs/jobs.schema";
+import { ERROR_JOBS } from "@/lib/http/errors/jobs";
+
+
+function GroupForm({ scope }: { scope: boolean }) {
+  const mutation = useAddGroup();
+  const [message, setMessage] = useState("");
+  const form = useForm<GroupInput>({
+    resolver: zodResolver(jobGroupSchema),
+    defaultValues: {
+      title: "",
+      template: "",
+    },
+  });
+  const submit = form.handleSubmit(async values => {
+    setMessage("");
+    if (scope && !values.template) {
+      form.setError("template", { message: ERROR_JOBS.INVALID_SEARCH_URL.message });
+      return;
+    }
+    try {
+      const result = await mutation.mutateAsync(values);
+      setMessage(result.created ? "Gruppe gespeichert." : "Diese Gruppe existiert bereits.");
+      if (result.created) form.reset();
+    } catch {
+      setMessage(ERROR_JOBS.SAVE_FAILED.message);
+    }
+  });
+
+  return (
+    <Form {...form}>
+      <form
+        className="space-y-3"
+        onSubmit={submit}
+        noValidate
+      >
+        <FormField
+          control={form.control}
+          name="title"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{scope ? "Name des Suchbereichs" : "Suchbegriffe"}</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  maxLength={200}
+                  placeholder={scope ? "z. B. Wohnort und Umgebung" : "+Java +Spring +Boot"}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        {scope && (
+          <FormField
+            control={form.control}
+            name="template"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>StepStone-URL mit den gewünschten Filtern</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    type="url"
+                    maxLength={4096}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+        <Button
+          type="submit"
+          disabled={form.formState.isSubmitting}
+        >
+          {scope ? "Große Gruppe hinzufügen" : "Kleine Gruppe hinzufügen"}
+        </Button>
+        <Text
+          variant="meta"
+          role="status"
+        >
+          {message}
+        </Text>
+      </form>
+    </Form>
+  );
+}
+
+export function JobGroups() {
+  const query = useGroups();
+  const settings = useGroupSettings();
+  if (query.isError) return <FieldError>{ERROR_JOBS.SEARCHES_LOAD_FAILED.message}</FieldError>;
+  if (!query.data?.canManage) return null;
+
+  const { groups, newestFirst } = query.data;
+  const active = groups.filter(group => group.active);
+  const scopes = active.filter(group => group.isScope).length;
+  const terms = active.length - scopes;
+
+  return (
+    <section className="space-y-4">
+      <h2>Kombinierte Suche</h2>
+      <Text variant="hint">
+        Pro Suchbereich einmal einen gefilterten StepStone-Link einfügen. Beim nächsten Suchlauf
+        ersetzt jede aktive kleine Gruppe den Suchtext in allen aktiven Bereichen.
+        Einzelne Such-URLs laufen unabhängig weiter.
+      </Text>
+      <div className="flex flex-wrap items-center gap-4">
+        <strong>{scopes} Bereiche × {terms} Suchbegriffe = {scopes * terms} Kombinationen</strong>
+        <Button
+          variant="outline"
+          aria-pressed={newestFirst}
+          disabled={settings.isPending}
+          onClick={() => settings.mutate({ newestFirst: !newestFirst })}
+        >
+          Neueste zuerst · {newestFirst ? "Ein" : "Aus"}
+        </Button>
+      </div>
+      {settings.isError && <FieldError>{ERROR_JOBS.SAVE_FAILED.message}</FieldError>}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {[true, false].map(scope => (
+          <div
+            className="min-w-0 space-y-4 rounded-lg border p-4"
+            key={String(scope)}
+          >
+            <h3>{scope ? "Große Gruppen · Suchbereiche" : "Kleine Gruppen · Suchbegriffe"}</h3>
+            <GroupForm scope={scope} />
+            {groups.filter(group => group.isScope === scope).map(group => (
+              <div
+                key={group.id}
+                className="flex items-center justify-between gap-2 border-t pt-2"
+              >
+                <span className="wrap-anywhere">{group.title}</span>
+                <Button
+                  variant="outline"
+                  aria-label={group.title}
+                  aria-pressed={group.active}
+                  disabled={settings.isPending}
+                  onClick={() => settings.mutate({
+                    id: group.id,
+                    active: !group.active,
+                  })}
+                >
+                  {group.active ? "Aktiv" : "Inaktiv"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <h2>Einzelne Such-URLs</h2>
+    </section>
+  );
+}

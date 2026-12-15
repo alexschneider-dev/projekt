@@ -83,6 +83,47 @@ function pagination(html, expectedPage, linkCount) {
   });
 }
 
+function portalDate(value) {
+  // Ohne Zeitzone ist der Zeitpunkt nicht eindeutig.
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    return undefined;
+  }
+
+  const date = new Date(value);
+  const day = new Date(value.slice(0, 10) + "T00:00:00Z");
+  if (!Number.isFinite(date.getTime()) || day.toISOString().slice(0, 10) !== value.slice(0, 10)) return undefined;
+  return date;
+}
+
+function readListingDates(html, urls) {
+  const dates = new Map();
+  const state = /window\.__PRELOADED_STATE__\[["']app-unifiedResultlist["']\]\s*=\s*([^]*?)<\/script>/gi;
+  for (const match of html.matchAll(state)) {
+    let items;
+    try {
+      items = JSON.parse(match[1].trim().replace(/;$/, ""))?.searchResults?.items;
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(items)) continue;
+
+    for (const item of items) {
+      if (typeof item?.url !== "string" || !URL.canParse(item.url, "https://www.stepstone.de")) continue;
+      const url = normalizeJobUrl(item.url);
+      if (!urls.has(url)) continue;
+
+      const publishedAt = portalDate(item.datePosted);
+      const validThrough = portalDate(item.validThrough) ?? portalDate(item.publishToDate);
+      dates.set(url, {
+        ...(publishedAt && { publishedAt }),
+        ...(validThrough && (!publishedAt || validThrough >= publishedAt) && { validThrough }),
+      });
+    }
+  }
+
+  return dates;
+}
+
 export function parseSearchPage(html, expectedPage) {
   const urls = new Set();
   for (const match of html.matchAll(/<a\b[^>]*>/gi)) {
@@ -105,6 +146,7 @@ export function parseSearchPage(html, expectedPage) {
 
   return {
     urls: [...urls],
+    dates: readListingDates(html, urls),
     totalPages,
     total,
   };

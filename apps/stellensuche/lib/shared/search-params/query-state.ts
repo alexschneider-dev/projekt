@@ -1,3 +1,4 @@
+import type { JobsQuery } from "@/lib/schemas/jobs/jobs.schema";
 import type { JobStatus } from "@prisma/client";
 
 
@@ -16,8 +17,16 @@ export function createQueryHref(pathname: string, query: string) {
   return query ? `${pathname}?${query}` : pathname;
 }
 
-export function createJobsQueryString(current: string, page: number, status?: JobStatus) {
+export function createJobsQueryString(
+  current: string,
+  page: number,
+  status?: JobStatus,
+  options: Pick<JobsQuery, "sort" | "days" | "scope"> = {},
+) {
   const params = new URLSearchParams(createPageQueryString(current, page));
+  setOrDelete(params, "scope", options.scope);
+  setOrDelete(params, "days", options.days);
+  setOrDelete(params, "sort", options.sort);
   setOrDelete(params, "status", status === undefined ? undefined : String(status));
   return params.toString();
 }

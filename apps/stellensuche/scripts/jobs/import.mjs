@@ -76,7 +76,7 @@ export async function fetchPage(url, wait = sleep, stopSignal) {
   }
 }
 
-export async function saveNewUrls(database, urls, userId) {
+export async function saveNewUrls(database, urls, userId, dates = new Map(), scopeId) {
   if (!userId) throw new Error(JOB_ERRORS.user);
   if (urls.length === 0) return 0;
 
@@ -92,12 +92,25 @@ export async function saveNewUrls(database, urls, userId) {
     const count = Number.isFinite(limits.jobs) ? await transaction.jobListing.count({ where: { userId } }) : 0;
     const available = Math.max(0, limits.jobs - count);
     const fresh = [...new Set(urls)].filter((url) => !known.has(url)).slice(0, available);
+    if (scopeId && known.size) {
+      await transaction.jobListing.updateMany({
+        where: {
+          userId,
+          url: { in: [...known] },
+          trackScopes: true,
+          NOT: { scopeIds: { has: scopeId } },
+        },
+        data: { scopeIds: { push: scopeId } },
+      });
+    }
     if (fresh.length === 0) return 0;
 
     const result = await transaction.jobListing.createMany({
       data: fresh.map((url) => ({
         userId,
-        url
+        url,
+        ...dates.get(url),
+        ...(scopeId && { scopeIds: [scopeId] }),
       })),
       skipDuplicates: true,
     });
@@ -106,6 +119,7 @@ export async function saveNewUrls(database, urls, userId) {
 }
 
 async function saveSearchProgress(database, search, userId, progress) {
+  if (search.scopeId) return;
   // Eine während des Imports geänderte oder deaktivierte Suche nicht überschreiben.
   await database.jobSearch.updateMany({
     where: {
@@ -236,7 +250,7 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
         }
 
         context.phase = "Stellen speichern";
-        inserted += await saveNewUrls(database, result.urls, userId);
+        inserted += await saveNewUrls(database, result.urls, userId, result.dates, search.scopeId);
         result.urls.forEach((entry) => seen.add(entry));
         scannedPages += 1;
         if (await remainingJobCapacity(database, userId) === 0) break;

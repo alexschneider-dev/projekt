@@ -23,7 +23,7 @@ export const GET = apiHandler(async (request) => {
   const query = await checkApiQuery(request, jobsQuerySchema);
   if (!query.ok) return query.response;
 
-  const result = await listJobs(apiGate.user.id, query.data.page, query.data.status);
+  const result = await listJobs(apiGate.user.id, query.data);
   const response = successResponse(result);
 
   return response;

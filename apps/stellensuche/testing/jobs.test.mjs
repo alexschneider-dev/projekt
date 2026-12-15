@@ -83,6 +83,7 @@ function databaseStub() {
       upsert: async () => ({}),
       findUniqueOrThrow: async () => ({ stopRequested: false }),
     },
+    jobGroup: { findMany: async () => [] },
     jobSearch: {
       findMany: async () => [{
         id: 1,
@@ -453,3 +454,47 @@ for (const failedPage of [1, 2]) {
     assert.ok(!JSON.stringify(logs).includes("Unbekannter Inhalt"));
   });
 }
+
+test("Portaldaten über den bereinigten Link zuordnen und nur beim ersten Speichern setzen", async () => {
+  const links = fixture(1, 2, [11, 22]);
+  const items = [
+    {
+      url: "/stellenangebote--Test--22-inline.html?source=other",
+      datePosted: "2026-12-08T03:03:23.457Z",
+      publishToDate: "2026-12-23T02:54:14.193Z",
+    },
+    {
+      url: "/stellenangebote--Test--11-inline.html",
+      datePosted: "2026-12-05T05:30:00+01:00",
+    },
+  ];
+  const state = JSON.stringify({ searchResults: { items } });
+  const result = parseSearchPage(links + `<script>window.__PRELOADED_STATE__["app-unifiedResultlist"] = ${state};</script>`, 1);
+  assert.equal(result.dates.get(result.urls[0]).publishedAt.toISOString(), "2026-12-05T04:30:00.000Z");
+
+  const database = databaseStub();
+  database.jobListing.findMany = async () => [{ url: result.urls[0] }];
+  database.jobListing.createMany = async ({ data }) => {
+    assert.deepEqual(data, [{
+      userId: "test",
+      url: result.urls[1],
+      publishedAt: new Date(items[0].datePosted),
+      validThrough: new Date(items[0].publishToDate),
+    }]);
+    return { count: 1 };
+  };
+  assert.equal(await saveNewUrls(database, result.urls, "test", result.dates), 1);
+});
+
+test("Fehlende oder ungültige Datumsangaben verhindern den Import nicht", () => {
+  const links = fixture(1, 1, [12]);
+  const item = {
+    url: "/stellenangebote--Test--12-inline.html",
+    datePosted: "2026-02-31T02:00:00Z",
+    publishToDate: "unbekannt",
+  };
+  const state = JSON.stringify({ searchResults: { items: [item] } });
+  const result = parseSearchPage(links + `<script>window.__PRELOADED_STATE__["app-unifiedResultlist"] = ${state};</script>`, 1);
+  assert.deepEqual(result.dates.get(result.urls[0]), {});
+  assert.equal(parseSearchPage(links, 1).dates.size, 0);
+});

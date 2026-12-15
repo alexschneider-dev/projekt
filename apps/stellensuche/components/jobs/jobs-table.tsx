@@ -10,24 +10,45 @@ import { DataTable } from "@/components/ui/table/data-table";
 import { TablePagination } from "@/components/ui/table/table-pagination";
 import { JobStatusSelect } from "./job-status-select";
 import type {
-  JobLink,
   JobsPageResult,
 } from "@/lib/types/jobs";
 
 
-const columns: ColumnDef<JobLink>[] = [
+const date = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "Europe/Berlin",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+const columns: ColumnDef<JobsPageResult["items"][number]>[] = [
   {
     accessorKey: "url",
     header: "Stellenlink",
     cell: ({ row }) => (
-      <AppLink
-        href={row.original.url}
-        navigationMode="document"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {row.original.url}
-      </AppLink>
+      <div className="space-y-1">
+        <AppLink
+          href={row.original.url}
+          navigationMode="document"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {row.original.url}
+        </AppLink>
+        {row.original.publishedAt && (
+          <p className="text-sm">
+            Veröffentlicht am <time dateTime={row.original.publishedAt}>
+              {date.format(new Date(row.original.publishedAt))}
+            </time>
+          </p>
+        )}
+        {row.original.validThrough && (
+          <p className="text-sm text-muted-foreground">
+            Gültig bis <time dateTime={row.original.validThrough}>
+              {date.format(new Date(row.original.validThrough))}
+            </time>
+          </p>
+        )}
+      </div>
     ),
   },
   {
@@ -71,7 +92,7 @@ export function JobsTable({
       <DataTable
         table={table}
         label="Gespeicherte Stellen"
-        emptyMessage="Noch keine Stellen gefunden."
+        emptyMessage="Keine Stellen für diese Auswahl."
       />
       <TablePagination
         table={table}

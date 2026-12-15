@@ -23,6 +23,7 @@ model User {
   sessionVersion Int             @default(0)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+  groups         JobGroup[]
   jobs           JobListing[]
   searches       JobSearch[]
   importState    JobImportState?
@@ -54,6 +55,10 @@ enum JobStatus {
 }
 
 model JobListing {
+  scopeIds     Int[] @default([])
+  trackScopes  Boolean @default(true)
+  publishedAt  DateTime?
+  validThrough DateTime?
   userId     String
   user       User     @relation(fields: [userId], references: [id])
   id         Int      @id @default(autoincrement())
@@ -63,6 +68,8 @@ model JobListing {
 
   @@unique([userId, url])
   @@index([userId, createdAt, id])
+  @@index([userId, publishedAt])
+  @@index([scopeIds], type: Gin)
 }
 
 model JobSearch {
@@ -84,6 +91,7 @@ model JobSearch {
 }
 
 model JobImportState {
+  newestFirst   Boolean @default(true)
   id            Int       @id @default(autoincrement())
   userId        String    @unique
   user          User      @relation(fields: [userId], references: [id])
@@ -116,4 +124,16 @@ model JobAvailability {
   updatedAt DateTime @updatedAt
 
   @@index([active, updatedAt])
+}
+
+model JobGroup {
+  id       Int     @id @default(autoincrement())
+  userId   String
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title    String
+  isScope  Boolean
+  template String?
+  active   Boolean @default(true)
+
+  @@unique([userId, isScope, title])
 }

@@ -1,7 +1,5 @@
 "use client";
 
-import type { JobStatus } from "@prisma/client";
-
 import { useQuery } from "@tanstack/react-query";
 import { fetchJson } from "@/lib/http/fetch-json";
 import {
@@ -10,6 +8,7 @@ import {
 } from "@/lib/constants/routes";
 import { useAppMutation } from "@/lib/query/use-app-mutation";
 import type {
+  JobsQuery,
   JobSearchValues,
   UpdateJobSearchValues,
   UpdateJobStatusInput,
@@ -26,15 +25,16 @@ import {
 } from "@/lib/shared/search-params/query-state";
 
 
-export function useJobsQuery(page: number, status?: JobStatus) {
+export function useJobsQuery(query: JobsQuery) {
+  const params = createJobsQueryString("", query.page, query.status, query);
+
   return useQuery({
     queryKey: [
       "jobs",
-      page,
-      status ?? "all",
+      params,
     ],
     queryFn: ({ signal }) => fetchJson<JobsPageResult>(
-      createQueryHref(ROUTES.jobsApi, createJobsQueryString("", page, status)),
+      createQueryHref(ROUTES.jobsApi, params),
       {
         method: "GET",
         signal,
