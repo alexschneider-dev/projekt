@@ -22,9 +22,11 @@ import {
 export function TablePagination<TData>({
   table,
   total,
+  itemLabel = "Stellen",
 }: {
   table: Table<TData>;
   total: number;
+  itemLabel?: string;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -93,7 +95,7 @@ export function TablePagination<TData>({
         variant="meta"
         role="status"
       >
-        Seite {current} von {pageCount} · {total} Stellen
+        Seite {current} von {pageCount} · {total} {itemLabel}
       </Text>
     </div>
   );

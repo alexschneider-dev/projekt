@@ -30,7 +30,7 @@ export function DashboardNavigation({ role }: { role: InternalRole }) {
         href={ROUTES.jobSearches}
         variant="navigation"
       >
-        Such-URLs
+        Suchgruppen
       </AppLink>
       <AppLink
         href={ROUTES.admin}

@@ -74,23 +74,36 @@ test("Leere Suche zulassen, unlesbare Antworten und falsche Seiten ablehnen", ()
   assert.throws(() => parseSearchPage(fixture(1, 55, []), 1));
 });
 
+function groups(...titles) {
+  return [
+    {
+      id: 1,
+      title: "Testbereich",
+      template: "https://www.stepstone.de/jobs/test",
+      isScope: true,
+      active: true,
+    },
+    ...titles.map((title, index) => ({
+      id: index + 7,
+      title,
+      isScope: false,
+      active: true,
+    })),
+  ];
+}
+
 function databaseStub() {
   return {
     $queryRaw: async () => [],
     user: { findUniqueOrThrow: async () => ({ role: "SUPER_ADMIN" }) },
     jobImportState: {
+      findUnique: async () => null,
       update: async () => ({}),
       upsert: async () => ({}),
       findUniqueOrThrow: async () => ({ stopRequested: false }),
     },
-    jobGroup: { findMany: async () => [] },
-    jobSearch: {
-      findMany: async () => [{
-        id: 1,
-        url: "https://www.stepstone.de/jobs/test",
-      }],
-      updateMany: async () => ({ count: 1 }),
-    },
+    jobGroup: { findMany: async () => groups("test") },
+    jobCombinationResult: { upsert: async () => ({}) },
     jobListing: {
       findMany: async () => [],
       createMany: async () => ({ count: 1 }),
@@ -209,17 +222,8 @@ test("Nach Timeout weiterarbeiten, Teilergebnisse erhalten und Durchlauf als feh
   const pages = [];
   let unlocked = false;
   database.jobImportState.update = async ({ data }) => states.push(data);
-  database.jobSearch.findMany = async () => [
-    {
-      id: 7,
-      url: "https://www.stepstone.de/jobs/erste",
-    },
-    {
-      id: 8,
-      url: "https://www.stepstone.de/jobs/zweite",
-    },
-  ];
-  database.jobSearch.updateMany = async ({ where }) => completed.push(where.id);
+  database.jobGroup.findMany = async () => groups("erste", "zweite");
+  database.jobCombinationResult.upsert = async ({ where }) => completed.push(where.userId_scopeId_termId.termId);
   const lock = {
     query: async (sql) => {
       if (sql.includes("pg_advisory_unlock")) unlocked = true;
@@ -252,16 +256,7 @@ test("Nach Timeout weiterarbeiten, Teilergebnisse erhalten und Durchlauf als feh
 test("Zugriffssperren beenden den Durchlauf sofort ohne weitere Suchgruppe", async (context) => {
   context.mock.method(console, "error", () => { });
   const database = databaseStub();
-  database.jobSearch.findMany = async () => [
-    {
-      id: 1,
-      url: "https://www.stepstone.de/jobs/erste",
-    },
-    {
-      id: 2,
-      url: "https://www.stepstone.de/jobs/zweite",
-    },
-  ];
+  database.jobGroup.findMany = async () => groups("erste", "zweite");
   const request = context.mock.method(globalThis, "fetch", async () => new Response(null, { status: 403 }));
   const lock = { query: async () => ({ rows: [{ locked: true }] }) };
   await assert.rejects(importJobs(database, lock, (url) => fetchPage(url, async () => { }), "test-customer"), {
@@ -277,11 +272,13 @@ test("Timeout auf Seite sieben speichert sechs Seiten und 150 von 266 Treffern",
   const database = databaseStub();
   const progress = [];
   const pages = [];
-  database.jobSearch.updateMany = async (update) => progress.push(update);
+  let firstPageUrl;
+  database.jobCombinationResult.upsert = async (update) => progress.push(update);
   const lock = { query: async () => ({ rows: [{ locked: true }] }) };
   await assert.rejects(importJobs(database, lock, async (url) => {
     const page = Number(url.searchParams.get("page"));
     pages.push(page);
+    if (page === 1) firstPageUrl = url.href;
     if (page === 7) throw new DOMException(JOB_ERRORS.timeout, "TimeoutError");
     return fixture(page, 266, Array.from({ length: 25 }, (_, index) => page * 25 + index));
   }, "test-user"), { message: JOB_ERRORS.partial });
@@ -295,22 +292,23 @@ test("Timeout auf Seite sieben speichert sechs Seiten und 150 von 266 Treffern",
     7
   ]);
   assert.equal(progress.length, 1);
-  assert.deepEqual(progress[0].data, {
+  assert.deepEqual(progress[0].update, {
+    lastRequestUrl: firstPageUrl,
     lastResultCount: 266,
     lastTotalPages: 11,
     lastScannedPages: 6,
     lastScannedCount: 150,
     lastScanComplete: false,
-    lastFetchedAt: progress[0].data.lastFetchedAt,
+    lastFetchedAt: progress[0].update.lastFetchedAt,
   });
-  assert.equal(progress[0].where.userId, "test-user");
+  assert.equal(progress[0].where.userId_scopeId_termId.userId, "test-user");
 });
 
 test("Timeout auf der ersten Seite speichert unbekannte Gesamtzahlen statt null Treffer", async (context) => {
   context.mock.method(console, "error", () => { });
   const database = databaseStub();
   let progress;
-  database.jobSearch.updateMany = async ({ data }) => { progress = data; };
+  database.jobCombinationResult.upsert = async ({ update }) => { progress = update; };
   const lock = { query: async () => ({ rows: [{ locked: true }] }) };
   await assert.rejects(importJobs(database, lock, async () => {
     throw new DOMException(JOB_ERRORS.timeout, "TimeoutError");
@@ -331,17 +329,8 @@ test("Stopp beendet einen laufenden Abruf und alle weiteren Suchgruppen", { time
   const queries = [];
   database.jobImportState.findUniqueOrThrow = async () => ({ stopRequested });
   database.jobImportState.update = async ({ data }) => { finalState = data; };
-  database.jobSearch.findMany = async () => [
-    {
-      id: 1,
-      url: "https://www.stepstone.de/jobs/erste"
-    },
-    {
-      id: 2,
-      url: "https://www.stepstone.de/jobs/zweite"
-    },
-  ];
-  database.jobSearch.updateMany = async ({ data }) => { progress = data; };
+  database.jobGroup.findMany = async () => groups("erste", "zweite");
+  database.jobCombinationResult.upsert = async ({ update }) => { progress = update; };
   const lock = {
     query: async (sql) => {
       queries.push(sql);
@@ -428,11 +417,8 @@ for (const failedPage of [1, 2]) {
     context.mock.method(console, "error", (line) => logs.push(JSON.parse(line)));
     const database = databaseStub();
     const progress = [];
-    database.jobSearch.findMany = async () => [1, 2].map((id) => ({
-      id,
-      url: `https://www.stepstone.de/jobs/test-${id}`,
-    }));
-    database.jobSearch.updateMany = async ({ data }) => progress.push(data);
+    database.jobGroup.findMany = async () => groups("test-1", "test-2");
+    database.jobCombinationResult.upsert = async ({ update }) => progress.push(update);
     const lock = { query: async () => ({ rows: [{ locked: true }] }) };
     const load = async (url) => {
       const first = url.pathname.endsWith("-1");

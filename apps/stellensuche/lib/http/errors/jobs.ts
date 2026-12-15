@@ -36,7 +36,7 @@ export const ERROR_JOBS = {
   SEARCH_LIMIT: {
     status: HTTP_STATUS.CONFLICT,
     code: "SEARCH_LIMIT",
-    message: "Dein Konto erlaubt höchstens eine Suchgruppe. Du kannst die vorhandene Suche bearbeiten.",
+    message: "Dein Konto erlaubt eine große und eine kleine Gruppe. Auch inaktive Gruppen zählen mit.",
   },
   IMPORT_STATUS_FAILED: {
     status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
@@ -111,16 +111,21 @@ export const ERROR_JOBS = {
   SAVE_FAILED: {
     status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
     code: "JOB_SEARCH_SAVE_FAILED",
-    message: "Die Such-URL konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    message: "Die Suchgruppe konnte nicht gespeichert werden. Bitte versuche es erneut.",
   },
   LOAD_FAILED: {
     status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
     code: "JOBS_LOAD_FAILED",
     message: "Die Stellen konnten nicht geladen werden. Bitte versuche es erneut.",
   },
+  COMBINATION_RESULTS_FAILED: {
+    status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
+    code: "JOB_COMBINATION_RESULTS_FAILED",
+    message: "Die letzten Abrufe der kombinierten Suche konnten nicht geladen werden.",
+  },
   SEARCHES_LOAD_FAILED: {
     status: HTTP_STATUS.INTERNAL_SERVER_ERROR,
     code: "JOB_SEARCHES_LOAD_FAILED",
-    message: "Die Such-URLs konnten nicht geladen werden. Bitte versuche es erneut.",
+    message: "Die Suchgruppen konnten nicht geladen werden. Bitte versuche es erneut.",
   },
 } as const satisfies Record<string, ApiErrorDefinition>;

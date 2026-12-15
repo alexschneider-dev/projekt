@@ -42,7 +42,7 @@ test("Bestätigungslink öffnet ein USER-Konto und ermöglicht die Anmeldung", a
     await expect(page).toHaveURL(ROUTES.home);
     await page.goto(ROUTES.jobSearches);
     await expect(page.getByRole("heading", {
-      name: "Such-URLs",
+      name: "Suchgruppen",
       exact: true
     })).toBeVisible();
     await expect(page.getByRole("link", {

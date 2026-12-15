@@ -9,12 +9,31 @@ import {
 } from "../../scripts/jobs/schedule.mjs";
 import { JOB_ERRORS } from "../../scripts/jobs/errors/index.mjs";
 import { importJobs } from "../../scripts/jobs/import.mjs";
-import {
-  addSearchUrl,
-  loadSearchUrls,
-} from "../../scripts/jobs/searches.mjs";
+import { loadSearches } from "../../scripts/jobs/searches.mjs";
 import { TEST_DATABASE_URL } from "../support/environment.mjs";
 
+
+async function loadSearchUrls(database, userId) {
+  return (await loadSearches(database, userId)).map(search => search.requestUrl);
+}
+
+async function setupGroups(database, userId) {
+  await database.jobGroup.create({
+    data: {
+      userId,
+      title: "Bereich",
+      template: "https://www.stepstone.de/jobs/test",
+      isScope: true,
+    },
+  });
+  return database.jobGroup.create({
+    data: {
+      userId,
+      title: "Test",
+      isScope: false,
+    },
+  });
+}
 
 function pageHtml(page, id) {
   return JSON.stringify({
@@ -33,8 +52,6 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
   await competitor.connect();
 
   try {
-    const seeded = await prisma.jobSearch.findMany();
-    assert.ok(seeded.some((row) => row.url.includes("nextjs")));
     await prisma.$transaction(async (database) => {
       const { id: userId } = await database.user.create({
         data: {
@@ -44,25 +61,22 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
           role: "SUPER_ADMIN"
         }
       });
-      await database.jobSearch.deleteMany();
       await database.jobListing.deleteMany();
       assert.deepEqual(await importJobs(database, client, undefined, userId), {
         skipped: false,
         inserted: 0,
       });
 
-      const search = "https://www.stepstone.de/jobs/test?q=TypeScript";
-      assert.equal(await addSearchUrl(database, search, userId), 1);
-      assert.equal(await addSearchUrl(database, `${search}&page=2`, userId), 0);
-      await assert.rejects(addSearchUrl(database, "https://example.org/jobs/test", userId));
-      await database.jobSearch.create({
+      const term = await setupGroups(database, userId);
+      const inactive = await database.jobGroup.create({
         data: {
           userId,
-          url: "https://www.stepstone.de/jobs/inaktiv",
+          title: "Inaktiv",
+          isScope: false,
           active: false,
         },
       });
-      assert.deepEqual(await loadSearchUrls(database, userId), [search]);
+      assert.equal((await loadSearchUrls(database, userId)).length, 1);
 
       const pages = [];
       await database.jobImportState.update({
@@ -82,29 +96,18 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
       assert.equal(importState.running, false);
       assert.equal(importState.succeeded, true);
       assert.equal(importState.inserted, 3);
-      const recorded = await database.jobSearch.findUniqueOrThrow({
-        where: {
-          userId_url: {
-            userId,
-            url: search
-          }
-        }
-      });
+      const resultWhere = {
+        userId,
+        termId: term.id,
+      };
+      const recorded = await database.jobCombinationResult.findFirstOrThrow({ where: resultWhere });
       assert.equal(recorded.lastResultCount, 55);
       assert.equal(recorded.lastScannedPages, 3);
       assert.equal(recorded.lastTotalPages, 3);
       assert.equal(recorded.lastScannedCount, 3);
       assert.equal(recorded.lastScanComplete, true);
       assert.ok(recorded.lastFetchedAt instanceof Date);
-      const inactive = await database.jobSearch.findUniqueOrThrow({
-        where: {
-          userId_url: {
-            userId,
-            url: "https://www.stepstone.de/jobs/inaktiv"
-          }
-        },
-      });
-      assert.equal(inactive.lastResultCount, null);
+      assert.equal(await database.jobCombinationResult.count({ where: { termId: inactive.id } }), 0);
       assert.deepEqual(pages, [
         1,
         2,
@@ -115,7 +118,13 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
       assert.deepEqual(await database.jobListing.findMany({ orderBy: { id: "asc" } }), original);
 
       // Ein später hinzugefügter Suchauftrag wird beim nächsten Durchlauf gelesen.
-      await addSearchUrl(database, "https://www.stepstone.de/jobs/neu", userId);
+      await database.jobGroup.create({
+        data: {
+          userId,
+          title: "Neu",
+          isScope: false,
+        },
+      });
       const updated = await importJobs(database, client, async (url) => {
         const page = Number(url.searchParams.get("page"));
         return pageHtml(page, url.pathname.endsWith("/neu") ? page + 10 : page);
@@ -159,7 +168,7 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
         const state = await database.jobImportState.findUniqueOrThrow({ where: { userId } });
         assert.equal(state.succeeded, false);
 
-        const partial = await database.jobSearch.findUniqueOrThrow({ where: { id: recorded.id } });
+        const partial = await database.jobCombinationResult.findFirstOrThrow({ where: resultWhere });
         assert.equal(partial.lastResultCount, 55);
         assert.equal(partial.lastTotalPages, 3);
         assert.equal(partial.lastScannedPages, failedPage - 1);
@@ -178,35 +187,10 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
         searchResultsTotalJobCount: 0,
         ssaResultsPerPage: 25,
       }), userId);
-      assert.equal((await database.jobSearch.findUniqueOrThrow({
-        where: {
-          userId_url: {
-            userId,
-            url: search
-          }
-        }
-      })).lastResultCount, 0);
+      const empty = await database.jobCombinationResult.findFirstOrThrow({ where: resultWhere });
+      assert.equal(empty.lastResultCount, 0);
+      assert.equal(empty.lastScanComplete, true);
 
-      await importJobs(database, client, async (url) => {
-        const page = Number(url.searchParams.get("page"));
-        if (url.pathname === "/jobs/test" && page === 1) {
-          await database.jobSearch.update({
-            where: {
-              userId_url: {
-                userId,
-                url: search
-              }
-            },
-            data: {
-              url: `${search}&q2=neu`,
-              lastResultCount: null,
-              lastFetchedAt: null,
-            },
-          });
-        }
-        return pageHtml(page, page);
-      }, userId);
-      assert.equal((await database.jobSearch.findUniqueOrThrow({ where: { id: recorded.id } })).lastResultCount, null);
       const available = await competitor.query("SELECT pg_try_advisory_lock(74195621) AS locked");
       assert.equal(available.rows[0].locked, true);
       await competitor.query("SELECT pg_advisory_unlock(74195621)");
@@ -218,7 +202,7 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
           name: "Zweiter Importbenutzer"
         }
       });
-      await addSearchUrl(database, search, other.id);
+      await setupGroups(database, other.id);
       const firstState = await database.jobImportState.findUniqueOrThrow({ where: { userId } });
       assert.equal((await importJobs(database, client, async (url) => {
         const page = Number(url.searchParams.get("page"));
@@ -261,10 +245,7 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
       assert.equal(await claimScheduledImport(database, userId, due, due), true);
       assert.equal(await claimScheduledImport(database, userId, due, due), false);
       assert.deepEqual(await loadImportUsers(database, due), []);
-      await database.jobSearch.updateMany({
-        where: { userId },
-        data: { active: false },
-      });
+      await database.jobGroup.deleteMany({ where: { userId } });
       const scopeIds = [];
       for (const template of [
         "https://www.stepstone.de/jobs/alt/in-ulm?radius=100&q=alt&page=4",
@@ -339,6 +320,36 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
         },
       });
       assert.deepEqual(found.scopeIds, scopeIds);
+
+      const results = await database.jobCombinationResult.findMany({ where: { userId } });
+      assert.equal(results.length, 4);
+      for (const result of results) {
+        assert.equal(result.lastResultCount, 55);
+        assert.equal(result.lastScannedCount, 3);
+        assert.equal(result.lastScannedPages, 3);
+        assert.equal(result.lastTotalPages, 3);
+        assert.equal(result.lastScanComplete, true);
+        assert.ok(result.lastFetchedAt instanceof Date);
+      }
+
+      const loadPartial = async url => {
+        if (url.searchParams.get("q") === "+Java +Spring" && url.searchParams.get("radius") &&
+          url.searchParams.get("page") === "2") return "ungültige Antwort";
+
+        return loadGroup(url);
+      };
+      await assert.rejects(importJobs(database, client, loadPartial, userId), { message: JOB_ERRORS.partial });
+      const updatedResults = await database.jobCombinationResult.findMany({ where: { userId } });
+      assert.equal(updatedResults.length, 4);
+      const incomplete = updatedResults.filter(result => !result.lastScanComplete);
+      assert.equal(incomplete.length, 1);
+      assert.equal(incomplete[0].scopeId, scopeIds[0]);
+      assert.equal(incomplete[0].lastScannedCount, 1);
+      assert.equal(incomplete[0].lastScannedPages, 1);
+      assert.equal(incomplete[0].lastResultCount, 55);
+      assert.equal(await database.jobCombinationResult.count({ where: { userId: other.id } }), 1);
+
+
       await database.jobGroup.update({
         where: { id: scopeIds[0] },
         data: { active: false },

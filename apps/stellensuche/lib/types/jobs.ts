@@ -1,6 +1,6 @@
+import type { listCombinationResults } from "@/lib/jobs/combination-results";
 import type { Prisma } from "@prisma/client";
 import type { JOB_LINK_SELECT } from "@/lib/jobs/select";
-import type { listJobSearches } from "@/lib/jobs/searches";
 import type { applyJobsFromCsv } from "@/lib/jobs/apply-csv";
 import type {
   getJobImportState,
@@ -11,7 +11,7 @@ import type {
 
 export type JobLink = Prisma.JobListingGetPayload<{ select: typeof JOB_LINK_SELECT }>;
 
-export type JobSearchesResult = Awaited<ReturnType<typeof listJobSearches>>;
+export type CombinationResults = Awaited<ReturnType<typeof listCombinationResults>>;
 export type ApplyJobsCsvResult = Awaited<ReturnType<typeof applyJobsFromCsv>>;
 export type JobImportStateResult = Awaited<ReturnType<typeof getJobImportState>>;
 export type StopJobImportResult = Awaited<ReturnType<typeof stopJobImport>>;
@@ -27,8 +27,4 @@ export type JobsPageResult = {
   total: number;
   pendingTotal: number;
   pageCount: number;
-};
-
-export type CreateJobSearchResult = {
-  created: boolean;
 };

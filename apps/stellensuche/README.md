@@ -20,7 +20,7 @@ Für bestehende Installationen zuerst den
 
 ## Stellenverwaltung und Benutzer
 
-Benutzer können Suchgruppen mit Titel und URL verwalten, Stellen automatisch oder
+Benutzer können Suchbereiche mit Suchbegriffen kombinieren, Stellen automatisch oder
 manuell importieren, markieren und per CSV mit vorhandenen Listen abgleichen.
 Die Stellenliste bietet Filter, Seiten mit 100 Einträgen und einen Zähler für
 Stellen mit Status `PENDING`.
@@ -30,7 +30,7 @@ Benutzer (`userId`). Andere Benutzer sehen diese Daten nicht. Gleiche URLs sind
 bei verschiedenen Benutzern erlaubt. Die Benutzer-ID stammt ausschließlich aus
 der serverseitig geprüften Anmeldung. Ein separates Kundenmodell gibt es nicht.
 
-- `USER`: alle Benutzerfunktionen innerhalb der eigenen Daten, eine Suchgruppe und höchstens 100 Stellen.
+- `USER`: alle Benutzerfunktionen innerhalb der eigenen Daten, eine große und eine kleine Gruppe sowie höchstens 100 Stellen.
 - `SUPER_ADMIN`: zusätzlich Grafana und Observability. Auch diese Rolle sieht
   in der Stellenverwaltung ausschließlich die eigenen Daten.
 
@@ -56,7 +56,9 @@ Die Anwendung kann über HTTPS als App installiert werden. Unterstützende Brows
 zeigen „App installieren“ an; alternativ erfolgt die Installation über das
 Browsermenü. Auf iPhone und iPad zeigt „App installieren“ eine Anleitung direkt
 auf der Website: „Teilen“, „Zum Home-Bildschirm“ und „Hinzufügen“. In der bereits
-als App geöffneten Ansicht wird dieser Button ausgeblendet. Die App startet auf der öffentlichen Homepage; auch nach
+als App geöffneten Ansicht wird dieser Button ausgeblendet. Wer den Hinweis
+schließt, blendet ihn über `sessionStorage` für die laufende Sitzung im Tab aus.
+Offline-Hinweise bleiben sichtbar. Die App startet auf der öffentlichen Homepage. Auch nach
 dem Login bleibt die Homepage das Ziel.
 
 Anmeldung und Datenzugriffe benötigen weiterhin eine Internetverbindung. Nach
@@ -120,9 +122,9 @@ ist 24 Stunden gültig und nur einmal verwendbar. Ein erneuter Versand ersetzt
 den alten Link. Abgelaufene Registrierungen müssen neu begonnen werden.
 Vorhandene Konten und die administrative Kontoanlage bleiben nutzbar.
 
-Reguläre Konten dürfen eine Suchgruppe und maximal 100 Stellen insgesamt speichern.
-Deaktivierte Gruppen und Stellen mit jedem Status zählen mit. Die bestehende Suche kann
-bearbeitet werden. API, CLI und Import prüfen die Grenzen serverseitig;
+Reguläre Konten dürfen eine große und eine kleine Gruppe sowie maximal 100 Stellen speichern.
+Deaktivierte Gruppen und Stellen mit jedem Status zählen mit.
+API und Import prüfen die Grenzen serverseitig.
 Datenbanksperren verhindern ein Überschreiten durch parallele Anfragen.
 Bei vollem Kontingent pausiert der Abruf weiterer Stellen. Bestehende Daten werden
 nicht gelöscht. `SUPER_ADMIN` ist von den Kontingenten ausgenommen und hat zusätzlich

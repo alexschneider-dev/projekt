@@ -1,15 +1,54 @@
-import { Suspense } from "react";
+import {
+  dehydrate,
+  HydrationBoundary,
+  QueryClient,
+} from "@tanstack/react-query";
 import { QueryProvider } from "@/components/ui/query-provider";
-import { Text } from "@/components/ui/text";
+import { getAvailability } from "@/lib/jobs/availability";
+import { listJobs } from "@/lib/jobs/list";
+import {
+  availabilityQueryKey,
+  jobsQueryKey,
+} from "@/lib/jobs/query-keys";
+import { jobsQuerySchema } from "@/lib/schemas/jobs/jobs.schema";
 import { JobsContent } from "./jobs-content";
 
 
-export function JobLinks() {
+export async function JobLinks({
+  userId,
+  searchParams,
+}: {
+  userId: string;
+  searchParams: Awaited<PageProps<"/stellen">["searchParams"]>;
+}) {
+  const params = Object.fromEntries(Object.entries(searchParams).map(([
+    key,
+    value,
+  ]) => [
+    key,
+    Array.isArray(value) ? value[0] : value,
+  ]));
+  const parsed = jobsQuerySchema.safeParse(params);
+  const filters = parsed.success ? parsed.data : { page: 1 };
+
+  // Der Cache gehört nur zu dieser Anfrage. Bei Fehlern übernimmt die jeweilige Client-Abfrage.
+  const client = new QueryClient();
+  await Promise.all([
+    client.prefetchQuery({
+      queryKey: jobsQueryKey(filters),
+      queryFn: () => listJobs(userId, filters),
+    }),
+    client.prefetchQuery({
+      queryKey: availabilityQueryKey,
+      queryFn: () => getAvailability(userId),
+    }),
+  ]);
+
   return (
     <QueryProvider>
-      <Suspense fallback={<Text>Stellen werden geladen …</Text>}>
+      <HydrationBoundary state={dehydrate(client)}>
         <JobsContent />
-      </Suspense>
+      </HydrationBoundary>
     </QueryProvider>
   );
 }

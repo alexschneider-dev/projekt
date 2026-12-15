@@ -3,12 +3,10 @@ import {
   expect,
   login,
 } from "../support/fixtures";
-import {
-  ROUTES,
-  jobSearchHref,
-} from "@/testing/support/routes";
+import { ROUTES } from "@/testing/support/routes";
 import { ERROR_JOBS } from "@/lib/http/errors/jobs";
 import { SUPER_ADMIN } from "@/lib/auth/roles";
+import { saveNewUrls } from "../../scripts/jobs/import.mjs";
 import { randomUUID } from "node:crypto";
 
 
@@ -109,97 +107,34 @@ test("Stellen sind geschützt und neue Links stehen zuerst", async ({
   }
 });
 
-test("Suchformular speichert und zeigt Feldfehler sowie doppelte URLs", async ({
+test("Reguläre Konten können genau eine Kombination anlegen", async ({
   page,
-  database,
   createAccount,
 }) => {
   const account = await createAccount();
   await login(page.request, account.email);
-  const url = `https://www.stepstone.de/jobs/test-${randomUUID()}`;
+  await page.goto(ROUTES.jobSearches);
+  const template = page.getByLabel("StepStone-URL mit den gewünschten Filtern");
+  const addScope = page.getByRole("button", { name: "Große Gruppe hinzufügen" });
+  await page.getByLabel("Name des Suchbereichs").fill("Ulm");
+  await template.fill("https://example.org/jobs/test");
+  await addScope.click();
+  await expect(page.getByText(ERROR_JOBS.INVALID_SEARCH_URL.message)).toBeVisible();
+  await template.fill("https://www.stepstone.de/jobs/in-ulm");
+  await addScope.click();
+  await expect(addScope).toHaveCount(0);
 
-  try {
-    await page.goto(ROUTES.jobSearches);
-    const input = page.getByLabel("Neue Such-URL");
-    await page.getByLabel("Titel", { exact: true }).fill("Testsuche");
-    await input.fill("keine-url");
-    await page.getByRole("button", { name: "Such-URL hinzufügen" }).click();
-    await expect(page.getByText("Bitte gib eine gültige HTTPS-Such-URL der unterstützten Jobbörse ein.")).toBeVisible();
-    await input.fill("https://example.org/jobs/test");
-    await page.getByRole("button", { name: "Such-URL hinzufügen" }).click();
-    await expect(page.getByText("Bitte gib eine gültige HTTPS-Such-URL der unterstützten Jobbörse ein.")).toBeVisible();
-    await input.fill(url);
-    await page.getByRole("button", { name: "Such-URL hinzufügen" }).click();
-    await expect(page.getByText("Such-URL gespeichert. Sie wird beim nächsten Import berücksichtigt.")).toBeVisible();
-    expect(await database.jobSearch.count({
-      where: {
-        userId: account.id,
-        url
-      }
-    })).toBe(1);
-    await expect(page.getByRole("link", {
-      name: url,
-      exact: true
-    })).toBeVisible();
-    await page.reload();
-    await expect(page.getByRole("link", {
-      name: url,
-      exact: true
-    })).toBeVisible();
-    await page.getByLabel("Titel", { exact: true }).fill("Testsuche");
-    await input.fill(url);
-    await page.getByRole("button", { name: "Such-URL hinzufügen" }).click();
-    await expect(page.getByText("Diese Such-URL ist bereits gespeichert und wurde unverändert belassen.")).toBeVisible();
-  } finally {
-    await database.jobSearch.deleteMany({
-      where: {
-        userId: account.id,
-        url
-      }
-    });
-  }
-});
-
-test("Suchverwaltung zeigt den letzten Abruf und speichert Titel und URL", async ({
-  page,
-  database,
-  createAccount,
-}, testInfo) => {
-  const account = await createAccount();
-  await login(page.request, account.email);
-  const title = `Suche ${randomUUID()}`;
-  const search = await database.jobSearch.create({
-    data: {
-      userId: account.id,
-      title,
-      url: `https://www.stepstone.de/jobs/${randomUUID()}`,
-      lastResultCount: 55,
-      lastFetchedAt: new Date("2026-11-15T10:00:00Z"),
-    },
-  });
-
-  try {
-    await page.goto(ROUTES.jobSearches);
-    const row = page.getByRole("row").filter({ hasText: title });
-    await expect(row).toContainText("55 Treffer");
-    await page.screenshot({ path: testInfo.outputPath("such-urls.png") });
-    const opened = page.waitForEvent("popup");
-    await row.getByRole("link", { name: title }).click();
-    const detailPage = await opened;
-    await expect(detailPage).toHaveURL(jobSearchHref(search.id));
-    await expect(detailPage.getByLabel("Titel", { exact: true })).toHaveValue(title);
-    await detailPage.getByLabel("Titel", { exact: true }).fill("Geänderte Suche");
-    await detailPage.getByLabel("Such-URL", { exact: true }).fill(`${search.url}?q=neu`);
-    await detailPage.getByRole("button", { name: "Änderungen speichern" }).click();
-    await expect(detailPage.getByText("Suche gespeichert.", { exact: true })).toBeVisible();
-    await expect(detailPage.getByText("Noch nicht abgerufen", { exact: true })).toBeVisible();
-    await detailPage.reload();
-    await expect(detailPage.getByLabel("Titel", { exact: true })).toHaveValue("Geänderte Suche");
-    await expect(detailPage.getByLabel("Such-URL", { exact: true })).toHaveValue(`${search.url}?q=neu`);
-    expect((await database.jobSearch.findUniqueOrThrow({ where: { id: search.id } })).lastResultCount).toBeNull();
-  } finally {
-    await database.jobSearch.delete({ where: { id: search.id } });
-  }
+  await page.getByLabel("Suchbegriffe", { exact: true }).fill("Java");
+  const addTerm = page.getByRole("button", { name: "Kleine Gruppe hinzufügen" });
+  await addTerm.click();
+  await expect(page.getByText(/= 1 Kombination/)).toBeVisible();
+  await expect(addTerm).toHaveCount(0);
+  await page.getByRole("button", { name: "Java" }).click();
+  await expect(page.getByText(/= 0 Kombinationen/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Java" })).toHaveAttribute("aria-pressed", "false");
+  await expect(addTerm).toHaveCount(0);
+  await expect(page.getByText("Kleine Gruppen aus CSV")).toHaveCount(0);
 });
 
 test("Tabellenpagination bleibt nach Neuladen und Browser-Zurück erhalten", async ({
@@ -264,7 +199,7 @@ test("API-Fehler erscheinen als schließbare Benachrichtigung", async ({
 }) => {
   const account = await createAccount();
   await login(page.request, account.email);
-  await page.route(`**${ROUTES.jobSearchesApi}`, (route) => {
+  await page.route(`**${ROUTES.jobGroupsApi}`, (route) => {
     if (route.request().method() !== "POST") return route.continue();
 
     return route.fulfill({
@@ -277,30 +212,14 @@ test("API-Fehler erscheinen als schließbare Benachrichtigung", async ({
     });
   });
 
-  // Verzögertes JavaScript darf keine Eingabe vor der Formularinitialisierung zulassen.
-  let releaseScripts!: () => void;
-  const scriptsReady = new Promise<void>((resolve) => { releaseScripts = resolve; });
-  await page.route("**/_next/static/**/*.js", async (route) => {
-    await scriptsReady;
-    await route.continue();
-  });
-  const input = page.getByLabel("Neue Such-URL");
-  const submit = page.getByRole("button", { name: "Such-URL hinzufügen" });
-
-  try {
-    await page.goto(ROUTES.jobSearches, { waitUntil: "commit" });
-    await expect(input).toBeVisible();
-    await expect(input).toBeDisabled();
-    await expect(submit).toBeDisabled();
-  } finally {
-    releaseScripts();
-  }
-
-  await page.getByLabel("Titel", { exact: true }).fill("Testsuche");
+  await page.goto(ROUTES.jobSearches);
+  const input = page.getByLabel("StepStone-URL mit den gewünschten Filtern");
+  const submit = page.getByRole("button", { name: "Große Gruppe hinzufügen" });
+  await page.getByLabel("Name des Suchbereichs").fill("Testsuche");
   await input.fill("https://www.stepstone.de/jobs/typescript");
   await expect(input).toHaveValue("https://www.stepstone.de/jobs/typescript");
   const failureResponse = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === ROUTES.jobSearchesApi && response.request().method() === "POST"
+    new URL(response.url()).pathname === ROUTES.jobGroupsApi && response.request().method() === "POST"
   );
   await submit.click();
   expect((await failureResponse).status()).toBe(ERROR_JOBS.SAVE_FAILED.status);
@@ -335,6 +254,8 @@ test("CSV-Upload setzt bekannte Links auf BEWORBEN und aktualisiert den Filter",
       name: url,
       exact: true
     })).toBeVisible();
+    await expect(page.getByLabel("CSV-Datei")).toBeHidden();
+    await page.getByText("Bewerbungen aus CSV übernehmen").click();
     await page.getByLabel("CSV-Datei").setInputFiles({
       name: "stellen.csv",
       mimeType: "text/csv",
@@ -410,78 +331,6 @@ test("Manueller Suchlauf zeigt Anforderung, Fortschritt und Abschluss", async ({
   await expect(page.getByRole("button", { name: "Alle Suchgruppen jetzt durchsuchen" })).toBeEnabled();
 });
 
-test("Suchgruppe in der Tabelle deaktivieren, neu laden und wieder aktivieren", async ({
-  page,
-  database,
-  createAccount,
-}) => {
-  const account = await createAccount();
-  const search = await database.jobSearch.create({
-    data: {
-      userId: account.id,
-      title: "Aktivität umschalten",
-      url: `https://www.stepstone.de/jobs/test-${randomUUID()}`,
-    },
-  });
-  await login(page.request, account.email);
-  await page.goto(ROUTES.jobSearches);
-  const row = page.getByRole("row").filter({ hasText: search.title });
-  await row.getByRole("button", {
-    name: "Deaktivieren",
-    exact: true
-  }).click();
-  await expect(row.getByRole("cell", {
-    name: "Inaktiv",
-    exact: true
-  })).toBeVisible();
-  await expect(row.getByRole("button", {
-    name: "Aktivieren",
-    exact: true
-  })).toBeEnabled();
-  await page.reload();
-  await expect(row.getByRole("cell", {
-    name: "Inaktiv",
-    exact: true
-  })).toBeVisible();
-  await row.getByRole("button", {
-    name: "Aktivieren",
-    exact: true
-  }).click();
-  await expect(row.getByRole("cell", {
-    name: "Aktiv",
-    exact: true
-  })).toBeVisible();
-  expect((await database.jobSearch.findUniqueOrThrow({ where: { id: search.id } })).active).toBe(true);
-});
-
-test("Unvollständige Suchgruppe zeigt erfasste Seiten und Treffer nach Neuladen", async ({
-  page,
-  database,
-  createAccount,
-}) => {
-  const account = await createAccount();
-  await database.jobSearch.create({
-    data: {
-      userId: account.id,
-      title: "Teilweise erfasst",
-      url: `https://www.stepstone.de/jobs/test-${randomUUID()}`,
-      lastResultCount: 266,
-      lastScannedCount: 150,
-      lastScannedPages: 6,
-      lastTotalPages: 11,
-      lastScanComplete: false,
-      lastFetchedAt: new Date(),
-    },
-  });
-  await login(page.request, account.email);
-  await page.goto(ROUTES.jobSearches);
-  await page.reload();
-  const row = page.getByRole("row").filter({ hasText: "Teilweise erfasst" });
-  await expect(row).toContainText("150 von 266 Treffern erfasst");
-  await expect(row).toContainText("6 von 11 Seiten erfasst");
-  await expect(row).toContainText("Unvollständig");
-});
-
 test("Laufende Hauptsuche stoppen und den bestätigten Stopp anzeigen", async ({
   page,
   database,
@@ -530,7 +379,11 @@ test("Veröffentlichung filtern und getrennt sortieren, Altbestand ohne Datum er
   const account = await createAccount();
   await login(page.request, account.email);
   const marker = randomUUID();
-  const data = [null, 48, 1].map((hours) => ({
+  const data = [
+    null,
+    48,
+    1,
+  ].map((hours) => ({
     userId: account.id,
     url: `https://www.stepstone.de/stellenangebote--${marker}--${hours}.html`,
     publishedAt: hours === null ? null : new Date(Date.now() - hours * 3600000),
@@ -541,10 +394,18 @@ test("Veröffentlichung filtern und getrennt sortieren, Altbestand ohne Datum er
   await page.goto(ROUTES.jobs);
   const links = page.locator(`td a[href*="${marker}"]`);
   await expect(links).toHaveCount(3);
-  await expect(page.getByText(/Veröffentlicht am/)).toHaveCount(2);
-  await expect(page.getByText(/Gültig bis/)).toHaveCount(2);
-  await page.getByRole("button", { name: /^Sortierung/ }).click();
-  await page.getByRole("button", { name: "Älteste Veröffentlichungen zuerst" }).click();
+  const dates = page.locator("td time");
+  await expect(dates).toHaveCount(2);
+  await expect(dates.first()).toHaveText(/^\d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/);
+  await expect(page.getByText(/Veröffentlicht am/)).toHaveCount(0);
+  await expect(page.getByText(/Gültig bis/)).toHaveCount(0);
+
+  const sort = page.getByRole("combobox", { name: "Sortierung" });
+  await expect(sort).toHaveValue("");
+  await sort.selectOption("newest");
+  await expect(page).toHaveURL(/sort=newest/);
+  await expect(links.first()).toHaveAttribute("href", data[2]!.url);
+  await sort.selectOption("oldest");
   await expect(links.first()).toHaveAttribute("href", data[1]!.url);
   await expect(links.last()).toHaveAttribute("href", data[0]!.url);
   await page.getByLabel("Veröffentlicht", { exact: true }).selectOption("1");
@@ -552,7 +413,10 @@ test("Veröffentlichung filtern und getrennt sortieren, Altbestand ohne Datum er
   await expect(links.first()).toHaveAttribute("href", data[2]!.url);
   await page.reload();
   await expect(links).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /^Sortierung/ })).toContainText("Älteste");
+  await expect(sort).toHaveValue("oldest");
+  await sort.selectOption("");
+  await expect(page).not.toHaveURL(/sort=/);
+  await expect(links).toHaveCount(1);
 });
 
 test("Kombinierte Gruppen aktivieren, Sortierung speichern und nach Bereich filtern", async ({
@@ -563,16 +427,19 @@ test("Kombinierte Gruppen aktivieren, Sortierung speichern und nach Bereich filt
   const account = await createAccount({ role: SUPER_ADMIN });
   await login(page.request, account.email);
   await page.goto(ROUTES.jobSearches);
-  await page.getByLabel("Name des Suchbereichs").fill("Testregion");
+  await page.getByLabel("Name des Suchbereichs").fill("Ulm");
   await page.getByLabel("StepStone-URL mit den gewünschten Filtern").fill("https://www.stepstone.de/jobs/in-ulm?radius=100");
   await page.getByRole("button", { name: "Große Gruppe hinzufügen" }).click();
-  const region = page.getByRole("button", { name: "Testregion" });
+  const region = page.getByRole("button", { name: "Ulm" });
   await expect(region).toBeVisible();
   await page.getByLabel("Suchbegriffe", { exact: true }).fill("Java Spring");
   await page.getByRole("button", { name: "Kleine Gruppe hinzufügen" }).click();
   const term = page.getByRole("button", { name: "Java Spring" });
   await expect(term).toBeVisible();
-  for (const toggle of [term, region]) {
+  for (const toggle of [
+    term,
+    region,
+  ]) {
     await toggle.click();
     await expect(page.getByText(/= 0 Kombinationen/)).toBeVisible();
     await toggle.click();
@@ -590,28 +457,63 @@ test("Kombinierte Gruppen aktivieren, Sortierung speichern und nach Bereich filt
       isScope: true,
     },
   });
+  const state = await database.jobGroup.create({
+    data: {
+      userId,
+      title: "Baden-Württemberg",
+      template: "https://www.stepstone.de/jobs/test?fre=38687",
+      isScope: true,
+    },
+  });
   const base = "https://www.stepstone.de/stellenangebote--";
+  const ulm = base + "Ulm--101-inline.html";
+  const stuttgart = base + "Stuttgart--102-inline.html";
+  const berlin = base + "Berlin--103-inline.html";
   await database.jobListing.createMany({
     data: [
-      {
-        userId,
-        url: base + "erster.html",
-        scopeIds: [scope.id],
-      },
-      {
-        userId,
-        url: base + "zweiter.html",
-      },
-    ],
+      ulm,
+      stuttgart,
+      berlin,
+    ].map(url => ({
+      userId,
+      url,
+      trackScopes: false,
+    })),
   });
+
+  // Die Suche in Ulm findet dieselbe Anzeige unter einem geänderten Titel.
+  const dates = new Map([[
+    ulm,
+    { publishedAt: new Date() },
+  ]]);
+  await saveNewUrls(database, [
+    ulm,
+    stuttgart,
+  ], userId, dates, state.id);
+  const renamed = base + "Neuer-Titel-Ulm--101-inline.html";
+  await saveNewUrls(database, [renamed], userId, undefined, scope.id);
+  await saveNewUrls(database, [renamed], userId, undefined, scope.id);
+
   await page.goto(ROUTES.jobs);
   const links = page.locator(`td a[href^="${base}"]`);
+  const filter = page.getByRole("combobox", { name: "Große Gruppe" });
+  await expect(links).toHaveCount(3);
+  await filter.selectOption({ label: "Baden-Württemberg" });
   await expect(links).toHaveCount(2);
-  await page.getByLabel("Suchbereich", { exact: true }).selectOption(String(scope.id));
+  await expect(page.locator(`td a[href="${berlin}"]`)).toHaveCount(0);
+  await filter.selectOption({ label: "Ulm" });
   await expect(links).toHaveCount(1);
-  await expect(links.first()).toHaveAttribute("href", base + "erster.html");
+  await expect(links.first()).toHaveAttribute("href", ulm);
   await page.reload();
+  await expect(filter).toHaveValue(String(scope.id));
   await expect(links).toHaveCount(1);
+
+  await filter.selectOption({ label: "Baden-Württemberg" });
+  await expect(links).toHaveCount(2);
+  await page.getByLabel("Veröffentlicht", { exact: true }).selectOption("1");
+  await expect(links).toHaveCount(1);
+  await expect(links.first()).toHaveAttribute("href", ulm);
+  await expect(filter).toHaveValue(String(state.id));
 });
 
 test("CSV aus StepStone Suchgruppen importiert nur kleine Gruppen und behält die Auswahl", async ({
@@ -631,6 +533,8 @@ test("CSV aus StepStone Suchgruppen importiert nur kleine Gruppen und behält di
     "FALSE,+Python +FastAPI,0",
     "TRUE,+java +spring,4",
   ].join("\r\n");
+  await expect(page.getByLabel("CSV-Datei")).toBeHidden();
+  await page.getByText("Kleine Gruppen aus CSV").click();
   await page.getByLabel("CSV-Datei").setInputFiles({
     name: "StepStone Suchgruppen.csv",
     mimeType: "text/csv",
@@ -644,4 +548,58 @@ test("CSV aus StepStone Suchgruppen importiert nur kleine Gruppen und behält di
   await expect(page.getByRole("button", { name: "Testregion" })).toHaveCount(0);
   await submit.click();
   await expect(page.getByText(/0 neu erstellt · 2 bereits vorhanden/)).toBeVisible();
+});
+
+test("Beim Neuladen bleiben Filter und Stellenliste an ihrer Position", async ({
+  page,
+  database,
+  createAccount,
+}) => {
+  const account = await createAccount();
+  await login(page.request, account.email);
+  const userId = account.id;
+  const url = `https://www.stepstone.de/stellenangebote--${randomUUID()}.html`;
+  await database.jobListing.create({
+    data: {
+      userId,
+      url,
+    },
+  });
+  await database.jobAvailability.create({
+    data: {
+      userId,
+      nextAllowedAt: new Date(Date.now() + 3600000),
+      jobIds: [],
+      total: 1,
+      processed: 1,
+      active: false,
+    },
+  });
+
+  await page.goto(`${ROUTES.jobs}?status=PENDING`);
+  const filter = page.getByRole("combobox", {
+    name: "Status",
+    exact: true,
+  });
+  const table = page.getByRole("table", { name: "Gespeicherte Stellen" });
+  const positions = async () => {
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    return [
+      await filter.evaluate(element => element.getBoundingClientRect().top),
+      await table.evaluate(element => element.getBoundingClientRect().top),
+    ];
+  };
+
+  await expect(table).toContainText(url);
+  await expect(filter).toHaveValue("PENDING");
+  const ready = await positions();
+
+  // Ohne Client-JavaScript muss schon die erste HTML-Antwort alle Zeilen enthalten.
+  await page.route("**/*.js*", route => route.abort());
+  await page.reload();
+  await expect(page.getByText("Pending: 1", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Letzte Prüfung · 1 von 1/)).toBeVisible();
+  await expect(table).toContainText(url);
+  await expect(filter).toHaveValue("PENDING");
+  expect(await positions()).toEqual(ready);
 });

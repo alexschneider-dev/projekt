@@ -3,6 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
+import { CombinationResultsTable } from "./combination-results-table";
 import { GroupCsvUpload } from "./job-csv-upload";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -30,7 +31,10 @@ import { ERROR_JOBS } from "@/lib/http/errors/jobs";
 
 function GroupForm({ scope }: { scope: boolean }) {
   const mutation = useAddGroup();
-  const [message, setMessage] = useState("");
+  const [
+    message,
+    setMessage,
+  ] = useState("");
   const form = useForm<GroupInput>({
     resolver: zodResolver(jobGroupSchema),
     defaultValues: {
@@ -117,12 +121,17 @@ export function JobGroups() {
   const query = useGroups();
   const settings = useGroupSettings();
   if (query.isError) return <FieldError>{ERROR_JOBS.SEARCHES_LOAD_FAILED.message}</FieldError>;
-  if (!query.data?.canManage) return null;
+  if (!query.data) return null;
 
-  const { groups, newestFirst } = query.data;
+  const {
+    groups,
+    canImportCsv,
+    newestFirst,
+  } = query.data;
   const active = groups.filter(group => group.active);
   const scopes = active.filter(group => group.isScope).length;
   const terms = active.length - scopes;
+  const combinations = scopes * terms;
 
   return (
     <section className="space-y-4">
@@ -130,10 +139,19 @@ export function JobGroups() {
       <Text variant="hint">
         Pro Suchbereich einmal einen gefilterten StepStone-Link einfügen. Beim nächsten Suchlauf
         ersetzt jede aktive kleine Gruppe den Suchtext in allen aktiven Bereichen.
-        Einzelne Such-URLs laufen unabhängig weiter.
+        Der letzte Abruf zeigt je Kombination die erfassten Treffer und Seiten.
       </Text>
+      {!canImportCsv && (
+        <Text variant="meta">
+          Dein Konto erlaubt eine große Gruppe, eine kleine Gruppe und insgesamt 100 Stellen.
+          Auch inaktive Gruppen und Stellen mit jedem Status zählen mit.
+        </Text>
+      )}
       <div className="flex flex-wrap items-center gap-4">
-        <strong>{scopes} Bereiche × {terms} Suchbegriffe = {scopes * terms} Kombinationen</strong>
+        <strong>
+          {scopes} {scopes === 1 ? "Bereich" : "Bereiche"} × {terms} {terms === 1 ? "Suchbegriff" : "Suchbegriffe"}
+          {" = "}{combinations} {combinations === 1 ? "Kombination" : "Kombinationen"}
+        </strong>
         <Button
           variant="outline"
           aria-pressed={newestFirst}
@@ -145,14 +163,17 @@ export function JobGroups() {
       </div>
       {settings.isError && <FieldError>{ERROR_JOBS.SAVE_FAILED.message}</FieldError>}
       <div className="grid gap-4 lg:grid-cols-2">
-        {[true, false].map(scope => (
+        {[
+          true,
+          false,
+        ].map(scope => (
           <div
             className="min-w-0 space-y-4 rounded-lg border p-4"
             key={String(scope)}
           >
             <h3>{scope ? "Große Gruppen · Suchbereiche" : "Kleine Gruppen · Suchbegriffe"}</h3>
-            <GroupForm scope={scope} />
-            {!scope && <GroupCsvUpload />}
+            {(canImportCsv || !groups.some(group => group.isScope === scope)) && <GroupForm scope={scope} />}
+            {!scope && canImportCsv && <GroupCsvUpload />}
             {groups.filter(group => group.isScope === scope).map(group => (
               <div
                 key={group.id}
@@ -176,7 +197,8 @@ export function JobGroups() {
           </div>
         ))}
       </div>
-      <h2>Einzelne Such-URLs</h2>
+      <h3>Letzte Abrufe</h3>
+      <CombinationResultsTable />
     </section>
   );
 }

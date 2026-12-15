@@ -4,11 +4,7 @@ import {
   login,
 } from "../support/fixtures";
 import { SUPER_ADMIN } from "@/lib/auth/roles";
-import {
-  ROUTES,
-  jobSearchApiHref,
-  jobSearchHref,
-} from "@/testing/support/routes";
+import { ROUTES } from "@/testing/support/routes";
 import { HTTP_STATUS } from "@/lib/http/status";
 
 
@@ -38,14 +34,20 @@ test("Benutzer sehen und bearbeiten ausschließlich ihre eigenen Daten", async (
   const dashboard = await (await request.get(ROUTES.dashboard)).text();
   expect(dashboard).toContain(`href="${ROUTES.jobs}"`);
   expect(dashboard).not.toContain(`href="${ROUTES.grafana}"`);
-  expect((await request.post(ROUTES.jobSearchesApi, {
+  expect((await request.post(ROUTES.jobGroupsApi, {
     data: {
       title: "Eigene Suche",
-      url: searchUrl,
+      template: searchUrl,
       userId: other.id,
     },
+  })).status()).toBe(HTTP_STATUS.BAD_REQUEST);
+  expect((await request.post(ROUTES.jobGroupsApi, {
+    data: {
+      title: "Eigene Suche",
+      template: searchUrl,
+    },
   })).status()).toBe(HTTP_STATUS.OK);
-  const [search] = await (await request.get(ROUTES.jobSearchesApi)).json();
+  const [search] = (await (await request.get(ROUTES.jobGroupsApi)).json()).groups;
   const result = await (await request.get(ROUTES.jobsApi)).json();
   expect(result.total).toBe(1);
   expect(result.pendingTotal).toBe(1);
@@ -75,12 +77,11 @@ test("Benutzer sehen und bearbeiten ausschließlich ihre eigenen Daten", async (
 
   await login(request, other.email);
   expect((await request.get(ROUTES.observabilityAuth)).status()).toBe(HTTP_STATUS.NO_CONTENT);
-  expect(await (await request.get(ROUTES.jobSearchesApi)).json()).toEqual([]);
-  expect((await request.get(jobSearchHref(search.id))).status()).toBe(HTTP_STATUS.NOT_FOUND);
-  expect((await request.patch(jobSearchApiHref(search.id), {
+  expect((await (await request.get(ROUTES.jobGroupsApi)).json()).groups).toEqual([]);
+  expect((await request.patch(ROUTES.jobGroupsApi, {
     data: {
-      title: "Fremde Änderung",
-      url: searchUrl,
+      id: search.id,
+      active: false,
     },
   })).status()).toBe(HTTP_STATUS.NOT_FOUND);
   expect((await request.patch(ROUTES.jobsApi, {
@@ -90,10 +91,10 @@ test("Benutzer sehen und bearbeiten ausschließlich ihre eigenen Daten", async (
     }
   })).status()).toBe(HTTP_STATUS.NOT_FOUND);
   expect((await (await request.get(ROUTES.jobsApi)).json()).pendingTotal).toBe(1);
-  expect(await (await request.post(ROUTES.jobSearchesApi, {
+  expect(await (await request.post(ROUTES.jobGroupsApi, {
     data: {
       title: "Getrennte Suche",
-      url: searchUrl,
+      template: searchUrl,
     },
   })).json()).toEqual({ created: true });
   expect((await (await request.get(ROUTES.jobsImportApi)).json()).requested).toBe(false);

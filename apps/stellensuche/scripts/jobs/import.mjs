@@ -11,7 +11,10 @@ import {
   remainingJobCapacity
 } from "./limits.mjs";
 import { claimScheduledImport } from "./schedule.mjs";
-import { parseSearchPage, SearchPageError } from "./parser.mjs";
+import {
+  parseSearchPage,
+  SearchPageError,
+} from "./parser.mjs";
 
 
 export const HTTP_STATUS = {
@@ -182,19 +185,23 @@ export async function saveNewUrls(database, urls, userId, dates = new Map(), sco
 }
 
 async function saveSearchProgress(database, search, userId, progress) {
-  if (search.scopeId) return;
-  // Eine während des Imports geänderte oder deaktivierte Suche nicht überschreiben.
-  await database.jobSearch.updateMany({
-    where: {
-      id: search.id,
-      userId,
-      url: search.url,
-      active: true,
+  const data = {
+    ...progress,
+    lastFetchedAt: new Date(),
+  };
+
+  const key = {
+    userId,
+    scopeId: search.scopeId,
+    termId: search.termId,
+  };
+  await database.jobCombinationResult.upsert({
+    where: { userId_scopeId_termId: key },
+    create: {
+      ...key,
+      ...data,
     },
-    data: {
-      ...progress,
-      lastFetchedAt: new Date(),
-    },
+    update: data,
   });
 }
 
@@ -257,9 +264,11 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
       let total = null;
       let scannedPages = 0;
       const seen = new Set();
+      let lastRequestUrl = null;
       for (let page = 1; page <= (totalPages ?? 1); page += 1) {
         const url = new URL(search.requestUrl);
         url.searchParams.set("page", String(page));
+        if (page === 1) lastRequestUrl = url.href;
         context = {
           phase: "Suchseite abrufen",
           userId,
@@ -290,6 +299,7 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
 
           context.phase = "Teilstand speichern";
           await saveSearchProgress(database, search, userId, {
+            lastRequestUrl,
             lastResultCount: total,
             lastTotalPages: totalPages,
             lastScannedPages: scannedPages,
@@ -321,6 +331,7 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
 
       context.phase = "Abrufstand speichern";
       await saveSearchProgress(database, search, userId, {
+        lastRequestUrl,
         lastResultCount: total,
         lastTotalPages: totalPages,
         lastScannedPages: scannedPages,

@@ -34,11 +34,19 @@ export function useJobImport() {
     invalidateKeys: [["job-import"]],
   });
   const finishedAt = query.data?.finishedAt;
+  const progressAt = query.data?.running ? query.dataUpdatedAt : finishedAt;
+
+  useEffect(() => {
+    if (!progressAt) return;
+    void client.invalidateQueries({ queryKey: ["job-combination-results"] });
+  }, [
+    client,
+    progressAt,
+  ]);
 
   useEffect(() => {
     if (!finishedAt) return;
     void client.invalidateQueries({ queryKey: ["jobs"] });
-    void client.invalidateQueries({ queryKey: ["job-searches"] });
   }, [
     client,
     finishedAt,

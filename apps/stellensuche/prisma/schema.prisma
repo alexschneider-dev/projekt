@@ -25,7 +25,6 @@ model User {
   updatedAt      DateTime        @updatedAt
   groups         JobGroup[]
   jobs           JobListing[]
-  searches       JobSearch[]
   importState    JobImportState?
   availability   JobAvailability?
 }
@@ -70,24 +69,6 @@ model JobListing {
   @@index([userId, createdAt, id])
   @@index([userId, publishedAt])
   @@index([scopeIds], type: Gin)
-}
-
-model JobSearch {
-  userId           String
-  user             User      @relation(fields: [userId], references: [id])
-  id               Int       @id @default(autoincrement())
-  url              String
-  active           Boolean   @default(true)
-  createdAt        DateTime  @default(now())
-  title            String    @default("Gespeicherte Suche")
-  lastResultCount  Int?
-  lastFetchedAt    DateTime?
-  lastScannedPages Int?
-  lastTotalPages   Int?
-  lastScannedCount Int?
-  lastScanComplete Boolean?
-
-  @@unique([userId, url])
 }
 
 model JobImportState {
@@ -135,5 +116,27 @@ model JobGroup {
   template String?
   active   Boolean @default(true)
 
+  scopeResults JobCombinationResult[] @relation("ScopeResults")
+  termResults  JobCombinationResult[] @relation("TermResults")
+
+  @@unique([userId, id])
   @@unique([userId, isScope, title])
+}
+
+model JobCombinationResult {
+  userId           String
+  scopeId          Int
+  termId           Int
+  scope            JobGroup @relation("ScopeResults", fields: [userId, scopeId], references: [userId, id], onDelete: Cascade)
+  term             JobGroup @relation("TermResults", fields: [userId, termId], references: [userId, id], onDelete: Cascade)
+  lastRequestUrl   String?
+  lastFetchedAt    DateTime
+  lastResultCount  Int?
+  lastScannedPages Int
+  lastTotalPages   Int?
+  lastScannedCount Int
+  lastScanComplete Boolean
+
+  @@id([userId, scopeId, termId])
+  @@index([userId, lastFetchedAt])
 }

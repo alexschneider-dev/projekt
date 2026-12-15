@@ -25,7 +25,7 @@ const columns: ColumnDef<JobsPageResult["items"][number]>[] = [
     accessorKey: "url",
     header: "Stellenlink",
     cell: ({ row }) => (
-      <div className="space-y-1">
+      <div className="flex flex-col items-start gap-3">
         <AppLink
           href={row.original.url}
           navigationMode="document"
@@ -35,18 +35,13 @@ const columns: ColumnDef<JobsPageResult["items"][number]>[] = [
           {row.original.url}
         </AppLink>
         {row.original.publishedAt && (
-          <p className="text-sm">
-            Veröffentlicht am <time dateTime={row.original.publishedAt}>
-              {date.format(new Date(row.original.publishedAt))}
-            </time>
-          </p>
-        )}
-        {row.original.validThrough && (
-          <p className="text-sm text-muted-foreground">
-            Gültig bis <time dateTime={row.original.validThrough}>
-              {date.format(new Date(row.original.validThrough))}
-            </time>
-          </p>
+          <time
+            className="text-sm"
+            dateTime={row.original.publishedAt}
+            title="Veröffentlichungsdatum"
+          >
+            {date.format(new Date(row.original.publishedAt))}
+          </time>
         )}
       </div>
     ),
