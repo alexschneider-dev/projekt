@@ -32,3 +32,7 @@ def beschreibungen(*fehler: Fehler):
         }
         for eintrag in fehler
     }
+
+
+FREIGABE_UNGUELTIG = "Ungültige Versandfreigabe übersprungen."
+KAFKA_FEHLER = "Kafka meldet einen Fehler bei der Versandfreigabe."

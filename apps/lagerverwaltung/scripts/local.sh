@@ -35,6 +35,7 @@ if [[ -z "$exists" ]]; then
   unset DATABASE_APP_PASSWORD
 fi
 
+docker compose -f "$infra/kafka/compose.local.yml" up -d --wait
 bash "$infra/nginx/development/start.sh"
 docker exec nginx-projekt nginx -t
 docker exec nginx-projekt nginx -s reload

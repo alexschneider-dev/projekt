@@ -30,10 +30,15 @@ test("Nur gültige Bestelldaten ohne interne Felder werden übernommen", () => {
 
 test("Ohne Kafka-Bestätigung bleibt die Bestellung für den nächsten Versuch offen", async (t) => {
   const id = crypto.randomUUID();
+  const daten = {
+    id,
+    artikel: "TASSE",
+    menge: 2,
+  };
   const updateMany = t.mock.fn();
   const versand = new Versand({
     bestellung: {
-      findMany: async () => [{ id }],
+      findMany: async () => [daten],
       updateMany,
     },
   });
@@ -46,15 +51,21 @@ test("Ohne Kafka-Bestätigung bleibt die Bestellung für den nächsten Versuch o
   await versand.senden();
   assert.equal(senden.mock.callCount(), 2);
   assert.equal(senden.mock.calls[1].arguments[0].messages[0].key, id);
+  assert.deepEqual(JSON.parse(senden.mock.calls[1].arguments[0].messages[0].value), daten);
   assert.equal(updateMany.mock.callCount(), 1);
 });
 
 test("Die Verarbeitung setzt nur einen noch leeren Zeitstempel", async (t) => {
   const id = crypto.randomUUID();
+  const daten = {
+    id,
+    artikel: "TASSE",
+    menge: 2,
+  };
   const updateMany = t.mock.fn();
   const versand = new Versand({ bestellung: { updateMany } });
 
-  await versand.verarbeiten(Buffer.from(JSON.stringify({ id })));
+  await versand.verarbeiten(Buffer.from(JSON.stringify(daten)));
   assert.deepEqual(updateMany.mock.calls[0].arguments[0].where, {
     id,
     verarbeitetAm: null,

@@ -13,10 +13,21 @@ x-api: &api
     timeout: 5s
     retries: 20
 
+x-worker: &worker
+  restart: on-failure
+  environment:
+    VERSAND_PASSWORT: ${VERSAND_PASSWORT:?Lokale Einrichtung erforderlich}
+    KAFKA_BROKER: projekt-kafka:9092
+  networks:
+    - nextjs_dev
+    - projekt-kafka
+  command: ["python", "-m", "versand.worker"]
+
 services:
   api-dev:
     <<: *api
     profiles: [dev]
+    image: projekt-versand:dev
     build:
       context: .
       target: dev
@@ -26,10 +37,25 @@ services:
   api-test:
     <<: *api
     profiles: [test]
+    image: projekt-versand:test
     build:
       context: .
       target: test
 
+  worker-dev:
+    <<: *worker
+    profiles: [dev]
+    image: projekt-versand:dev
+    volumes:
+      - ./versand:/app/versand:ro
+
+  worker-test:
+    <<: *worker
+    profiles: [test]
+    image: projekt-versand:test
+
 networks:
+  projekt-kafka:
+    external: true
   nextjs_dev:
     external: true

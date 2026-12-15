@@ -11,7 +11,7 @@ import { fehler } from "./lib/http/errors";
 import { ereignis } from "./lib/schemas/bestellung";
 
 
-const topic = "bestellungen.erstellt.v1";
+const topic = "bestellungen.erstellt.v2";
 
 @Injectable()
 export class Versand {
@@ -56,16 +56,20 @@ export class Versand {
     const offen = await this.db.bestellung.findMany({
       where: { gesendetAm: null },
       orderBy: { erstelltAm: "asc" },
-      select: { id: true },
+      select: {
+        id: true,
+        artikel: true,
+        menge: true,
+      },
       take: 50,
     });
     if (!offen.length) return;
 
     await this.producer.send({
       topic,
-      messages: offen.map(({ id }) => ({
-        key: id,
-        value: JSON.stringify({ id }),
+      messages: offen.map((daten) => ({
+        key: daten.id,
+        value: JSON.stringify(daten),
       })),
     });
 
