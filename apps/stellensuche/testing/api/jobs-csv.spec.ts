@@ -3,6 +3,7 @@ import {
   expect,
   login,
 } from "../support/fixtures";
+import { SUPER_ADMIN } from "@/lib/auth/roles";
 import { randomUUID } from "node:crypto";
 import { ROUTES } from "@/testing/support/routes";
 import { HTTP_STATUS } from "@/lib/http/status";
@@ -111,4 +112,74 @@ test("CSV setzt nur vorhandene Stellen auf BEWORBEN und lehnt ungültige Dateien
   } finally {
     await database.jobListing.deleteMany({ where: { url: { contains: marker } } });
   }
+});
+
+test("Kleine Gruppen aus CSV bleiben bei parallelen Importen eindeutig und kontogetrennt", async ({
+  request,
+  database,
+  createAccount,
+}) => {
+  const endpoint = ROUTES.jobGroupsCsvApi;
+  const file = upload("Suchgruppe\n+Java +Spring\n+JAVA   +Spring\n+Python +FastAPI");
+  expect((await request.post(endpoint, file)).status()).toBe(HTTP_STATUS.UNAUTHORIZED);
+  const other = await createAccount();
+  await login(request, other.email);
+  expect((await request.post(endpoint, file)).status()).toBe(HTTP_STATUS.FORBIDDEN);
+
+  const account = await createAccount({ role: SUPER_ADMIN });
+  await login(request, account.email);
+  const userId = account.id;
+  await database.jobGroup.createMany({
+    data: [
+      {
+        userId,
+        title: "+java +spring",
+        isScope: false,
+        active: false,
+      },
+      {
+        userId: other.id,
+        title: "+Python +FastAPI",
+        isScope: false,
+      },
+    ],
+  });
+  const invalid = upload("Python\nA,B");
+  expect((await request.post(endpoint, invalid)).status()).toBe(HTTP_STATUS.BAD_REQUEST);
+  const results = await Promise.all([
+    request.post(endpoint, file),
+    request.post(endpoint, file),
+  ]);
+  const counts = await Promise.all(results.map(response => response.json()));
+  expect(counts).toContainEqual({
+    created: 1,
+    existing: 1,
+    duplicates: 1,
+  });
+  expect(counts).toContainEqual({
+    created: 0,
+    existing: 2,
+    duplicates: 1,
+  });
+  const single = await request.post(ROUTES.jobGroupsApi, {
+    data: {
+      title: "+python   +fastapi",
+      template: "",
+    },
+  });
+  expect(await single.json()).toEqual({ created: false });
+  const groups = await database.jobGroup.findMany({
+    where: { userId },
+    orderBy: { id: "asc" },
+  });
+  expect(groups).toHaveLength(2);
+  expect(groups[0]).toMatchObject({
+    title: "+java +spring",
+    active: false,
+  });
+  expect(groups[1]).toMatchObject({
+    title: "+Python +FastAPI",
+    active: true,
+    isScope: false,
+  });
 });

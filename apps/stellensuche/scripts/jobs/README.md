@@ -39,6 +39,20 @@ sich Status, Bereich und Zeitraum kombinieren. Die separate Sortierung nach
 Fund oder Veröffentlichung ändert keine Importparameter. Undatierte Stellen
 stehen bei Veröffentlichungssortierung zuletzt und fehlen bei Zeitfiltern.
 
+## Kleine Gruppen per CSV
+
+Unter „Such-URLs“ können Super-Admins eine UTF-8-CSV mit einer Spalte importieren.
+Die erste Zeile „Suchgruppe“ ist optional. Neue Einträge sind aktiv.
+Alternativ den gesamten Tab „StepStone Suchgruppen“ als CSV herunterladen.
+Der Import liest dort nur die Zeilen unter „Kleine Gruppen · Suchbegriffe“
+und übernimmt für neue Gruppen die Auswahl in der Spalte „Aktiv“.
+
+Groß- und Kleinschreibung sowie zusätzliche Leerzeichen zählen beim Vergleich
+nicht. Bei doppelten Einträgen in der Datei gilt die erste Zeile.
+Bestehende Gruppen desselben Kontos behalten ihren Namen und ihren Aktivstatus.
+Der Import prüft die ganze Datei vor dem Speichern (maximal 2 MB, 10.000
+Suchgruppen, 200 Zeichen pro Suchbegriff). Der Upload startet keinen Suchlauf.
+
 ## Start
 
 Befehle im Projektverzeichnis ausführen. Die Next.js-Umgebungsdateien werden

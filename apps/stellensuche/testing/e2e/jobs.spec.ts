@@ -8,6 +8,7 @@ import {
   jobSearchHref,
 } from "@/testing/support/routes";
 import { ERROR_JOBS } from "@/lib/http/errors/jobs";
+import { SUPER_ADMIN } from "@/lib/auth/roles";
 import { randomUUID } from "node:crypto";
 
 
@@ -559,7 +560,7 @@ test("Kombinierte Gruppen aktivieren, Sortierung speichern und nach Bereich filt
   database,
   createAccount,
 }) => {
-  const account = await createAccount({ role: "SUPER_ADMIN" });
+  const account = await createAccount({ role: SUPER_ADMIN });
   await login(page.request, account.email);
   await page.goto(ROUTES.jobSearches);
   await page.getByLabel("Name des Suchbereichs").fill("Testregion");
@@ -611,4 +612,36 @@ test("Kombinierte Gruppen aktivieren, Sortierung speichern und nach Bereich filt
   await expect(links.first()).toHaveAttribute("href", base + "erster.html");
   await page.reload();
   await expect(links).toHaveCount(1);
+});
+
+test("CSV aus StepStone Suchgruppen importiert nur kleine Gruppen und behält die Auswahl", async ({
+  page,
+  createAccount,
+}) => {
+  const account = await createAccount({ role: SUPER_ADMIN });
+  await login(page.request, account.email);
+  await page.goto(ROUTES.jobSearches);
+  const csv = [
+    "Aktiv,Gemeinsame Einstellung,StepStone-Parameter",
+    "TRUE,Neueste zuerst,orderByField=date",
+    "Aktiv,Große Gruppen · Name,StepStone-URL mit Filtern · zum Kopieren",
+    "TRUE,Testregion,https://www.stepstone.de/jobs/in-ulm",
+    "Aktiv,Kleine Gruppen · Suchbegriffe,Anzahl aktiver Suchbereiche",
+    "TRUE,+Java +Spring,4",
+    "FALSE,+Python +FastAPI,0",
+    "TRUE,+java +spring,4",
+  ].join("\r\n");
+  await page.getByLabel("CSV-Datei").setInputFiles({
+    name: "StepStone Suchgruppen.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
+  const submit = page.getByRole("button", { name: "Kleine Gruppen importieren" });
+  await submit.click();
+  await expect(page.getByText(/2 neu erstellt · 0 bereits vorhanden · 1 doppelte/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "+Java +Spring" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "+Python +FastAPI" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Testregion" })).toHaveCount(0);
+  await submit.click();
+  await expect(page.getByText(/0 neu erstellt · 2 bereits vorhanden/)).toBeVisible();
 });
