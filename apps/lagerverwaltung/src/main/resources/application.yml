@@ -22,7 +22,7 @@ spring:
       host: cache
       timeout: 1s
   kafka:
-    bootstrap-servers: kafka:9092
+    bootstrap-servers: projekt-kafka:9092
     consumer:
       group-id: lagerverwaltung-v1
       auto-offset-reset: earliest

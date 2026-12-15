@@ -7,11 +7,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select, update
-from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from .datenbank import sendungen, sitzung
+from .datenbank import eintragen, sendungen, sitzung
 from .fehler import Fehler, beschreibungen
 from .schemas import NeueSendung, Sendung, Status, Statuswechsel
 
@@ -72,13 +71,7 @@ def zustand(db: Datenbank):
     responses=beschreibungen(Fehler.DOPPELT),
 )
 def anlegen(eingabe: NeueSendung, db: Datenbank) -> Sendung:
-    anweisung = (
-        insert(sendungen)
-        .values(bestellung_id=eingabe.bestellung_id, status=Status.ANGELEGT)
-        .on_conflict_do_nothing(index_elements=[sendungen.c.bestellung_id])
-        .returning(sendungen)
-    )
-    eintrag = db.execute(anweisung).mappings().one_or_none()
+    eintrag = eintragen(eingabe, db)
     if eintrag is None:
         raise Fehler.DOPPELT.ausnahme()
 

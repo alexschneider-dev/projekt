@@ -22,12 +22,45 @@ production/                Zentrale Bereitstellung und Betriebsparameter
 docs/                     Übergreifende Entwicklungs- und Betriebsanleitungen
 ```
 
+## Lokaler Bestellablauf über Kafka
+
+Die drei Backends nutzen [einen gemeinsamen Kafka-Broker](infrastructure/kafka/compose.local.yml).
+PostgreSQL und Nginx wie in den jeweiligen Anleitungen einrichten. Bei Colima
+gegebenenfalls vorher `export DOCKER_CONTEXT=colima` ausführen.
+
+```bash
+npm run test:betrieb:bestellablauf
+npm run test:lokal:bestellablauf
+```
+
+Der Test hinterlässt einen Artikel, zwei Bestellungen und eine Testsendung.
+Zum manuellen Ausprobieren im [Lager](https://localhost/lagerverwaltung/docs)
+zwei Stück von `TASSE-01` einbuchen, dann in der
+[Bestellverwaltung](https://localhost/bestellungen/docs) denselben Artikel
+mit der Menge 2 bestellen und die Bestell-ID in der
+[Versandliste](https://localhost/versand/api/v1/sendungen) suchen.
+
+1. NestJS veröffentlicht auf `bestellungen.erstellt.v2` die Felder `id`, `artikel` und `menge`.
+2. Spring Boot bucht die Menge einmal ab und veröffentlicht auf `lager.freigegeben.v1`
+   die `bestellung_id`. Beide Topics verwenden die Bestell-ID als Schlüssel.
+3. Der Python-Worker legt eine Sendung im Status `angelegt` an. Weitere Statuswechsel
+   erfolgen manuell. Ein Storno bucht den Bestand nicht automatisch zurück.
+
+Die Artikelnummer muss exakt zum Lager passen. Bei unbekanntem Artikel oder
+Fehlbestand bleibt die Bestellung ohne Sendung, auch nach einem späteren Zugang.
+Die Bestell-API zeigt mit `verarbeitetAm` nur die eigene Kafka-Verarbeitung an.
+Der Broker bewahrt Ereignisse 24 Stunden auf. Bereits versendete Ereignisse aus
+den alten getrennten Kafka-Volumes werden nicht übernommen.
+
+Jeder Einzelstart startet auch Kafka. Mit `npm run stop:bestellablauf` lassen sich
+alle drei Backends und der Broker stoppen. Die Daten bleiben erhalten.
+
 ## Lokale Versandverwaltung
 
 Die [FastAPI-Anwendung](apps/versand/README.md) startet mit `npm run dev:versand`
 oder `npm run test:betrieb:versand`. Über [Swagger UI](https://localhost/versand/docs)
-lassen sich Testsendungen anlegen und Statuswechsel prüfen. Die Anwendung läuft
-unabhängig von der Bestellverwaltung und wird ausschließlich lokal betrieben.
+lassen sich Testsendungen anlegen und Statuswechsel prüfen. Der Worker legt zusätzlich
+Sendungen aus den Freigaben der Lagerverwaltung an.
 
 ## Lokale Frontends
 

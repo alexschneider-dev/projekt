@@ -13,6 +13,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 class Fehler {
     static final String VERSAND = "Versand fehlgeschlagen. Die Buchung bleibt für den nächsten Versuch offen.";
     static final String CACHE = "Der Zwischenspeicher ist nicht verfügbar.";
+    static final String BESTELLUNG = "Ungültige Bestellung im Kafka-Ereignis.";
+    static final String FREIGABE = "Die Versandfreigabe bleibt für den nächsten Versuch offen.";
     static final String EREIGNIS = "Ungültige Buchungs-ID im Kafka-Ereignis.";
 
     record Meldung(String code, String message) {}

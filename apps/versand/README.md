@@ -25,6 +25,12 @@ Beide Profile teilen sich das Schema `versand` und die PostgreSQL-Rolle
 ignorierten Datei `.env.local`. Diese Datei lokal aufbewahren. Vor dem Start
 der API führt der Anwendungsbenutzer die Alembic-Migrationen aus.
 
+Ein separater Python-Worker empfängt `lager.freigegeben.v1` im
+[lokalen Bestellablauf](../../README.md#lokaler-bestellablauf-über-kafka).
+Er bestätigt gültige Nachrichten erst nach dem Datenbank-Commit. Bei erneuter
+Zustellung bleibt die vorhandene Sendung samt Status unverändert.
+Nach Änderungen am Worker das Entwicklungsprofil neu starten.
+
 ## Eine Sendung ausprobieren
 
 1. [Swagger UI](https://localhost/versand/docs) öffnen. Bei

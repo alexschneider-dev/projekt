@@ -1,8 +1,8 @@
 # Lokale Lagerverwaltung
 
 Die eigenständige Java-21-Anwendung läuft ausschließlich auf dem lokalen Rechner.
-Sie hat keine Anbindung an Swarm oder die Deployment-Pipeline. Die Bestellverwaltung
-läuft unabhängig weiter. Es findet noch kein Austausch von Bestellereignissen statt.
+Sie hat keine Anbindung an Swarm oder die Deployment-Pipeline. Sie verarbeitet Bestellungen im
+[lokalen Bestellablauf](../../README.md#lokaler-bestellablauf-über-kafka).
 
 ## Starten und wechseln
 
@@ -18,7 +18,7 @@ Im Repository-Stamm stehen folgende Befehle bereit.
 | `npm run dev:lagerverwaltung` | Startet Spring Boot mit Maven. Änderungen unter `src/main` lösen einen Neustart aus. |
 | `npm run test:betrieb:lagerverwaltung` | Führt den Maven-Build mit Unit-Tests aus und startet das fertige JAR unter Java 21 ohne Quellcode-Mount. |
 | `npm run test:lokal:lagerverwaltung` | Prüft das laufende Profil mit Node.js 22.23 über HTTPS. Legt einen Testartikel mit zwei Buchungen und Endbestand null an. |
-| `npm run stop:lagerverwaltung` | Stoppt die Lagerverwaltung einschließlich ihres Kafka-Brokers und Redis. Gemeinsame Dienste und persistente Daten bleiben erhalten. |
+| `npm run stop:lagerverwaltung` | Stoppt die Lagerverwaltung einschließlich Redis. Gemeinsame Dienste und persistente Daten bleiben erhalten. |
 
 Die Profile verwenden dieselben lokalen Daten. Der Start des einen Profils stoppt
 die API des anderen. Das interne Compose-Profil `bau` dient der JAR-Erstellung.
@@ -65,6 +65,11 @@ Spring Kafka versendet die Buchungs-ID mit der Artikelnummer als Schlüssel an
 Eine erneute Zustellung setzt den Verarbeitungszeitpunkt nur einmal. Der Consumer
 ändert den Bestand nicht erneut. Kafka läuft lokal mit einer Replik und 24 Stunden
 Aufbewahrung. Redis speichert ausschließlich abgeschlossene Buchungen für 60 Sekunden.
+
+Die Tabelle `bestellabwicklung` hält je Bestell-ID die Entscheidung fest.
+Ohne Buchungs-ID liegt ein Fehlbestand vor. Bei Erfolg werden Entnahme, Buchung
+und offene Versandfreigabe zusammen gespeichert. Bis zur Kafka-Bestätigung
+versucht der Dienst die Freigabe erneut zu senden.
 
 ## Java-Tests
 

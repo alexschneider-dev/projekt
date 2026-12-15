@@ -61,8 +61,8 @@ Prisma, API und Worker verwenden ausschließlich `bestellungen_app` im Schema
 `bestellungen` der gemeinsamen lokalen PostgreSQL-Datenbank.
 
 Die API speichert pro Bestellung genau einen Versandauftrag in derselben Zeile.
-Der Worker liest offene Aufträge und veröffentlicht die ID als Schlüssel und
-Nachricht im Kafka-Topic `bestellungen.erstellt.v1`. Erst nach der Bestätigung
+Der Worker liest offene Aufträge und veröffentlicht die ID als Schlüssel sowie
+ID, Artikel und Menge im Kafka-Topic `bestellungen.erstellt.v2`. Erst nach der Bestätigung
 setzt er `gesendetAm`. Bei einem Ausfall zwischen Versand und Datenbankänderung
 kann ein Ereignis mehrfach eintreffen. Die Consumer Group
 `bestellungen-verarbeitung-v1` setzt `verarbeitetAm` nur beim ersten Mal.
@@ -70,8 +70,8 @@ Redis speichert abgeschlossene Bestellungen für 60 Sekunden.
 
 Der lokale Kafka-Broker läuft im KRaft-Modus mit einer Replik und 24 Stunden
 Aufbewahrungszeit. Nach längeren Ausfällen können bereits versendete, noch
-unverarbeitete Ereignisse ablaufen. Die Verarbeitung demonstriert die Zustellung.
-Sie umfasst noch keine Lagerreservierung, Zahlung oder Rechnungsstellung.
+unverarbeitete Ereignisse ablaufen. Die Lagerverwaltung verarbeitet
+die Bestellung in einer eigenen Consumer Group im [lokalen Bestellablauf](../../README.md#lokaler-bestellablauf-über-kafka).
 
 ## Weitere Ausbauschritte
 

@@ -47,12 +47,13 @@ if [[ -z "$exists" ]]; then
   unset DATABASE_APP_PASSWORD
 fi
 
+docker compose -f "$infra/kafka/compose.local.yml" up -d --wait
 bash "$infra/nginx/development/start.sh"
 docker exec nginx-projekt nginx -t
 docker exec nginx-projekt nginx -s reload
 
 "${compose[@]}" --profile "$mode" build
 "${compose[@]}" --profile "$mode" run --rm --no-deps "api-$mode" alembic upgrade head
-"${compose[@]}" --profile "$other" stop "api-$other"
+"${compose[@]}" --profile "$other" stop "api-$other" "worker-$other"
 "${compose[@]}" --profile "$mode" up -d --wait
 curl -fsS --retry 5 --retry-delay 2 --retry-all-errors https://localhost/versand/health
