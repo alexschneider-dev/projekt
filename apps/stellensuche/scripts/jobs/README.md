@@ -32,8 +32,9 @@ Der Abrufstand einzelner Kombinationen ist im Importprotokoll sichtbar.
 
 Neue Stellen speichern alle großen Gruppen, über die sie gefunden werden.
 Deaktivierte Bereiche bleiben zum Filtern früherer Funde verfügbar.
-Bestandsstellen vor der Migration bleiben ohne nachträgliche Zuordnung.
-Für neue Links liest der Import Veröffentlichungs- und Ablaufzeitpunkt aus den
+Beim Wiederfund einer Bestandsstelle ergänzt der Import fehlende Suchbereiche
+und fehlende Datumsangaben. Andere Bestandsstellen bleiben unverändert.
+Der Import liest Veröffentlichungs- und Ablaufzeitpunkt aus den
 zugehörigen StepStone-Daten, sofern eindeutig vorhanden. In „Stellen“ lassen
 sich Status, Bereich und Zeitraum kombinieren. Die separate Sortierung nach
 Fund oder Veröffentlichung ändert keine Importparameter. Undatierte Stellen
@@ -170,8 +171,10 @@ parallel erneut gestartet; danach gilt mindestens eine Minute Pause.
 Vor jedem Einfügen werden vorhandene URLs pro Ergebnisseite abgefragt.
 Tracking-Parameter und Fragmente der Anzeigen-URLs werden entfernt. Ein
 Unique-Index und Prisma `createMany` mit `skipDuplicates` verhindern zusätzliche Duplikate.
-Gespeichert werden ausschließlich ID, URL und Fundzeitpunkt. Bestehende
-Einträge bleiben unverändert. Bereits gespeicherte Seiten bleiben bei einem
+Bei verändertem Titel im Link erkennt der Import dieselbe StepStone-Anzeigen-ID
+am Ende des Pfads. Der bisherige Link, Fundzeitpunkt, Bewerbungsstatus und
+bereits gespeicherte Datumsangaben bleiben erhalten. Nur neue Stellen zählen
+als neu eingefügt. Bereits gespeicherte Seiten bleiben bei einem
 späteren Fehler erhalten; ein erneuter Durchlauf ergänzt fehlende Links.
 
 In der Tabelle „Such-URLs“ schaltet „Deaktivieren“ eine Suchgruppe auf inaktiv;
@@ -246,7 +249,7 @@ npm run check
 Die Unit-Tests verwenden HTML-Beispiele und eine simulierte Datenbankverbindung.
 Die Integrationstests verwenden ausschließlich die fest konfigurierte lokale
 Testdatenbank auf Port 55432. Sie prüfen echte Prisma-Abfragen, Suchlistenänderungen,
-Pagination, unveränderte Duplikate, Sortierung und die Sperre zwischen zwei
+Pagination, ergänzte Bestandsstellen, Sortierung und die Sperre zwischen zwei
 Datenbankverbindungen; ihre Datenänderungen werden zurückgerollt. Browsertests
 prüfen Zugriffsschutz und die Reihenfolge der Links. Diese automatischen Tests
 senden keine Anfragen an die Jobbörse.
