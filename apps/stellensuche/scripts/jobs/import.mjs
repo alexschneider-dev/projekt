@@ -76,37 +76,100 @@ export async function fetchPage(url, wait = sleep, stopSignal) {
   }
 }
 
+// StepStone kann den Titel im Pfad ändern, während die Anzeigen-ID gleich bleibt.
+function listingKey(url) {
+  if (!url.startsWith("https://www.stepstone.de/stellenangebote--")) return url;
+  return url.match(/--\d+-inline\.html$/)?.[0] ?? url;
+}
+
+async function completeListingDates(database, userId, row, incoming) {
+  if (!incoming) return;
+
+  const data = {};
+  if (!row.publishedAt && incoming.publishedAt &&
+    (!row.validThrough || incoming.publishedAt <= row.validThrough)) {
+    data.publishedAt = incoming.publishedAt;
+  }
+  if (!row.validThrough && incoming.validThrough &&
+    (!row.publishedAt || incoming.validThrough >= row.publishedAt)) {
+    data.validThrough = incoming.validThrough;
+  }
+  if (!Object.keys(data).length) return;
+
+  await database.jobListing.updateMany({
+    where: {
+      userId,
+      url: row.url,
+      ...(data.publishedAt && { publishedAt: null }),
+      ...(data.validThrough && { validThrough: null }),
+    },
+    data,
+  });
+}
+
 export async function saveNewUrls(database, urls, userId, dates = new Map(), scopeId) {
   if (!userId) throw new Error(JOB_ERRORS.user);
   if (urls.length === 0) return 0;
 
+  const listings = new Map();
+  for (const url of urls) {
+    const key = listingKey(url);
+    if (!listings.has(key)) listings.set(key, url);
+  }
+
   return withUserLock(database, userId, async (transaction, limits) => {
+    const select = {
+      url: true,
+      publishedAt: true,
+      validThrough: true,
+    };
     const existing = await transaction.jobListing.findMany({
       where: {
         userId,
-        url: { in: urls }
+        url: { in: urls },
       },
-      select: { url: true },
+      select,
     });
-    const known = new Set(existing.map((row) => row.url));
-    const count = Number.isFinite(limits.jobs) ? await transaction.jobListing.count({ where: { userId } }) : 0;
-    const available = Math.max(0, limits.jobs - count);
-    const fresh = [...new Set(urls)].filter((url) => !known.has(url)).slice(0, available);
-    if (scopeId && known.size) {
+    const known = new Set(existing.map(row => listingKey(row.url)));
+    const missingIds = [...listings.keys()].filter(key => key.startsWith("--") && !known.has(key));
+    if (missingIds.length) {
+      const matches = await transaction.jobListing.findMany({
+        where: {
+          userId,
+          url: { startsWith: "https://www.stepstone.de/stellenangebote--" },
+          OR: missingIds.map(id => ({ url: { endsWith: id } })),
+        },
+        select,
+      });
+      existing.push(...matches);
+    }
+
+    for (const row of existing) {
+      const key = listingKey(row.url);
+      known.add(key);
+      await completeListingDates(transaction, userId, row, dates.get(listings.get(key)));
+    }
+    if (scopeId && existing.length) {
       await transaction.jobListing.updateMany({
         where: {
           userId,
-          url: { in: [...known] },
-          trackScopes: true,
+          url: { in: existing.map(row => row.url) },
           NOT: { scopeIds: { has: scopeId } },
         },
-        data: { scopeIds: { push: scopeId } },
+        data: {
+          trackScopes: true,
+          scopeIds: { push: scopeId },
+        },
       });
     }
+
+    const count = Number.isFinite(limits.jobs) ? await transaction.jobListing.count({ where: { userId } }) : 0;
+    const available = Math.max(0, limits.jobs - count);
+    const fresh = [...listings.values()].filter(url => !known.has(listingKey(url))).slice(0, available);
     if (fresh.length === 0) return 0;
 
     const result = await transaction.jobListing.createMany({
-      data: fresh.map((url) => ({
+      data: fresh.map(url => ({
         userId,
         url,
         ...dates.get(url),

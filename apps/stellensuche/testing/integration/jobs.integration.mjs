@@ -307,14 +307,31 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
           userId,
           url: "https://www.stepstone.de/stellenangebote--Test--991-inline.html",
           trackScopes: false,
+          status: "BEWORBEN",
         },
       });
       const loadGroup = async url => {
         const page = Number(url.searchParams.get("page"));
-        return pageHtml(page, 990 + page);
+        if (page !== 1) return pageHtml(page, 990 + page);
+
+        const item = {
+          url: "/stellenangebote--Neuer-Titel--991-inline.html",
+          datePosted: "2026-12-10T12:00:00Z",
+          publishToDate: "2026-12-30T12:00:00Z",
+        };
+        const state = JSON.stringify({ searchResults: { items: [item] } });
+        return pageHtml(page, 991).replace("Test--991", "Neuer-Titel--991")
+          + `<script>window.__PRELOADED_STATE__["app-unifiedResultlist"] = ${state};</script>`;
       };
       assert.equal((await importJobs(database, client, loadGroup, userId)).inserted, 2);
-      assert.deepEqual(await database.jobListing.findUnique({ where: { id: old.id } }), old);
+      assert.equal((await importJobs(database, client, loadGroup, userId)).inserted, 0);
+      assert.deepEqual(await database.jobListing.findUnique({ where: { id: old.id } }), {
+        ...old,
+        trackScopes: true,
+        scopeIds,
+        publishedAt: new Date("2026-12-10T12:00:00Z"),
+        validThrough: new Date("2026-12-30T12:00:00Z"),
+      });
       const found = await database.jobListing.findFirstOrThrow({
         where: {
           userId,

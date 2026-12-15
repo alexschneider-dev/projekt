@@ -455,7 +455,7 @@ for (const failedPage of [1, 2]) {
   });
 }
 
-test("Portaldaten über den bereinigten Link zuordnen und nur beim ersten Speichern setzen", async () => {
+test("Portaldaten über den bereinigten Link zuordnen und fehlende Daten beim Wiederfund ergänzen", async () => {
   const links = fixture(1, 2, [11, 22]);
   const items = [
     {
@@ -473,7 +473,9 @@ test("Portaldaten über den bereinigten Link zuordnen und nur beim ersten Speich
   assert.equal(result.dates.get(result.urls[0]).publishedAt.toISOString(), "2026-12-05T04:30:00.000Z");
 
   const database = databaseStub();
-  database.jobListing.findMany = async () => [{ url: result.urls[0] }];
+  database.jobListing.findMany = async ({ where }) => where.OR ? [] : [{ url: result.urls[0] }];
+  const updates = [];
+  database.jobListing.updateMany = async update => updates.push(update);
   database.jobListing.createMany = async ({ data }) => {
     assert.deepEqual(data, [{
       userId: "test",
@@ -484,6 +486,14 @@ test("Portaldaten über den bereinigten Link zuordnen und nur beim ersten Speich
     return { count: 1 };
   };
   assert.equal(await saveNewUrls(database, result.urls, "test", result.dates), 1);
+  assert.deepEqual(updates, [{
+    where: {
+      userId: "test",
+      url: result.urls[0],
+      publishedAt: null,
+    },
+    data: { publishedAt: new Date("2026-12-05T04:30:00Z") },
+  }]);
 });
 
 test("Fehlende oder ungültige Datumsangaben verhindern den Import nicht", () => {
@@ -497,4 +507,47 @@ test("Fehlende oder ungültige Datumsangaben verhindern den Import nicht", () =>
   const result = parseSearchPage(links + `<script>window.__PRELOADED_STATE__["app-unifiedResultlist"] = ${state};</script>`, 1);
   assert.deepEqual(result.dates.get(result.urls[0]), {});
   assert.equal(parseSearchPage(links, 1).dates.size, 0);
+});
+
+test("Beim Wiederfund bestehende Datumsangaben erhalten und widersprüchliche Zeiträume vermeiden", async () => {
+  const database = databaseStub();
+  const publishedAt = new Date("2026-12-10T12:00:00Z");
+  const validThrough = new Date("2026-12-31T12:00:00Z");
+  const older = new Date("2026-12-01T12:00:00Z");
+  const updates = [];
+  database.jobListing.findMany = async () => [
+    {
+      url: "vorhanden",
+      publishedAt,
+      validThrough,
+    },
+    {
+      url: "teilweise",
+      publishedAt,
+      validThrough: null,
+    },
+    {
+      url: "widerspruch",
+      publishedAt,
+      validThrough: null,
+    },
+  ];
+  database.jobListing.updateMany = async update => updates.push(update);
+  const dates = new Map();
+  dates.set("vorhanden", { publishedAt: older });
+  dates.set("teilweise", {
+    publishedAt: older,
+    validThrough,
+  });
+  dates.set("widerspruch", { validThrough: older });
+
+  assert.equal(await saveNewUrls(database, [...dates.keys()], "test", dates), 0);
+  assert.deepEqual(updates, [{
+    where: {
+      userId: "test",
+      url: "teilweise",
+      validThrough: null,
+    },
+    data: { validThrough },
+  }]);
 });
