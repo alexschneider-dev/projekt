@@ -12,18 +12,36 @@ SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS is_admin
   \ir errors/abort.sql
 \endif
 
-SELECT to_regclass('public."_prisma_migrations"') IS NOT NULL AS has_legacy
+-- Nur bekannte Anwendungstabellen berücksichtigen, auch bei älteren Beständen.
+SELECT ARRAY(
+  SELECT tablename::text FROM pg_tables
+  WHERE schemaname = 'public' AND tablename IN (
+    'User', 'LoginAttempt', 'PendingRegistration', 'JobListing', 'JobImportState',
+    'JobSearch', 'JobAvailability', 'JobGroup', 'JobCombinationResult', '_prisma_migrations'
+  )
+) AS app_tables
+\gset
+SELECT '_prisma_migrations' = ANY(:'app_tables'::text[]) AS has_legacy
 \gset
 \if :has_legacy
+  WITH applied AS (
+    SELECT migration_name FROM public._prisma_migrations
+    WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+  )
   SELECT to_regnamespace('stellensuche') IS NOT NULL
-    AND (SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename IN (
-      'User', 'LoginAttempt', 'PendingRegistration', 'JobListing', 'JobSearch', 'JobImportState'
-    )) = 6
+    AND :'app_tables'::text[] @> ARRAY['User', 'LoginAttempt', 'PendingRegistration', 'JobListing', 'JobImportState']
+    AND ('JobSearch' = ANY(:'app_tables'::text[])) =
+      NOT EXISTS (SELECT FROM applied WHERE migration_name = '20261215170000_remove_single_searches')
+    AND ('JobAvailability' = ANY(:'app_tables'::text[])) =
+      EXISTS (SELECT FROM applied WHERE migration_name = '20261215120000_job_availability')
+    AND ('JobGroup' = ANY(:'app_tables'::text[])) =
+      EXISTS (SELECT FROM applied WHERE migration_name = '20261215150000_search_groups')
+    AND ('JobCombinationResult' = ANY(:'app_tables'::text[])) =
+      EXISTS (SELECT FROM applied WHERE migration_name = '20261215160000_combined_search_results')
     AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relnamespace = to_regnamespace('stellensuche'))
     AND NOT EXISTS (SELECT 1 FROM pg_type WHERE typnamespace = to_regnamespace('stellensuche'))
     AND NOT EXISTS (SELECT 1 FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL)
-    AND EXISTS (SELECT 1 FROM public._prisma_migrations
-      WHERE migration_name = '20261117110000_user_import_schedule' AND finished_at IS NOT NULL)
+    AND EXISTS (SELECT FROM applied WHERE migration_name = '20261117110000_user_import_schedule')
     AS safe_legacy
   \gset
   \if :safe_legacy
@@ -40,22 +58,16 @@ SELECT to_regclass('public."_prisma_migrations"') IS NOT NULL AS has_legacy
 
   -- Zugehörige Indizes, Constraints und eigene Sequenzen ziehen mit den Tabellen um.
   SELECT format('ALTER TABLE public.%I SET SCHEMA stellensuche', name)
-  FROM unnest(ARRAY[
-    'User', 'LoginAttempt', 'PendingRegistration', 'JobListing', 'JobSearch', 'JobImportState', '_prisma_migrations'
-  ]) AS names(name)
+  FROM unnest(:'app_tables'::text[]) AS names(name)
   \gexec
   SELECT format('ALTER TABLE stellensuche.%I OWNER TO stellensuche_app', name)
-  FROM unnest(ARRAY[
-    'User', 'LoginAttempt', 'PendingRegistration', 'JobListing', 'JobSearch', 'JobImportState', '_prisma_migrations'
-  ]) AS names(name)
+  FROM unnest(:'app_tables'::text[]) AS names(name)
   \gexec
   REVOKE ALL ON ALL TABLES IN SCHEMA stellensuche FROM PUBLIC;
   REVOKE ALL ON ALL SEQUENCES IN SCHEMA stellensuche FROM PUBLIC;
 \else
   -- Leere Neuinstallation oder bereits abgeschlossener Umzug; kein Kopieren von Daten.
-  SELECT NOT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename IN (
-    'User', 'LoginAttempt', 'PendingRegistration', 'JobListing', 'JobSearch', 'JobImportState'
-  )) AS no_orphans
+  SELECT cardinality(:'app_tables'::text[]) = 0 AS no_orphans
   \gset
   \if :no_orphans
   \else
