@@ -6,9 +6,12 @@ Vor jedem Durchlauf werden alle aktiven Einträge neu gelesen; Änderungen wirke
 beim nächsten Durchlauf ohne Container-Neubau oder Neustart. Eine leere aktive
 Suchliste ist zulässig und verursacht keine HTTP-Anfragen.
 Neue Such-URLs können auf der geschützten Stellenseite über das Formular hinzugefügt werden. Suchparameter bleiben erhalten, nur `page`
-wird gesetzt. Die Seitenzahl ist die aufgerundete Trefferzahl geteilt durch die
-Ergebnisse pro Seite. Fehlende Metadaten, falsche Seiten oder wiederholte
-Ergebnisse brechen den Durchlauf ab; maximal 1.000 Seiten pro Suche sind erlaubt.
+wird gesetzt. Der Import berechnet die Seitenzahl aus Trefferzahl und Seitengröße. Fehlen
+Metadaten, wertet er die sichtbare Trefferzahl und die Seitennavigation aus.
+Ohne Navigation gilt eine einzelne Seite nur bei exakt passender Linkzahl als vollständig.
+Unlesbare Seiten, falsche Seiten, wiederholte Ergebnisse oder mehr als 1.000 Seiten
+beenden die betroffene Gruppe. Bereits erfasste Seiten bleiben gespeichert.
+Danach folgt die nächste Gruppe. Der gesamte Lauf bleibt als fehlgeschlagen markiert.
 
 ## Start
 
