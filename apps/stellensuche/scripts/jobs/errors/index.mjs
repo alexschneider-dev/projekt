@@ -5,7 +5,7 @@ export const JOB_ERRORS = {
   searchArgument: "Verwendung: npm run jobs:search:add -- SUCH_URL BENUTZER_ID",
   user: "Für den Stellenimport ist eine Benutzer-ID erforderlich.",
   database: "DATABASE_URL fehlt.",
-  metadata: "Die Seitenangaben fehlen oder sind ungültig. Der Import wird abgebrochen.",
+  metadata: "Die Seitenangaben fehlen oder sind ungültig. Die Suchgruppe bleibt unvollständig.",
   links: "Die Ergebnisseite enthält keine erkennbaren Stellenlinks.",
   pagination: "Die gelieferte Seite entspricht nicht der angeforderten Seite oder wiederholt bereits gelesene Ergebnisse.",
   response: "Die Suchseite konnte nicht abgerufen werden.",

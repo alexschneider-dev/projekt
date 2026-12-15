@@ -11,7 +11,7 @@ import {
   remainingJobCapacity
 } from "./limits.mjs";
 import { claimScheduledImport } from "./schedule.mjs";
-import { parseSearchPage } from "./parser.mjs";
+import { parseSearchPage, SearchPageError } from "./parser.mjs";
 
 
 export const HTTP_STATUS = {
@@ -189,14 +189,27 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
           searchTitle: search.title,
           page,
         };
-        let html;
+        let result;
         try {
           await control.check();
-          html = await loadPage(url, undefined, control.signal);
+          const html = await loadPage(url, undefined, control.signal);
           control.signal.throwIfAborted();
+
+          context.phase = "Suchseite auswerten";
+          result = parseSearchPage(html, page);
+          if (page === 1) {
+            totalPages = Math.max(1, result.totalPages);
+            total = result.total;
+          }
+          if (totalPages > 1000) throw new SearchPageError(JOB_ERRORS.metadata);
+          if (result.urls.length > 0 && result.urls.every((entry) => seen.has(entry))) {
+            throw new SearchPageError(JOB_ERRORS.pagination);
+          }
         } catch (error) {
           if (control.signal.aborted) error = control.signal.reason;
-          if (error?.name !== "TimeoutError" && error?.code !== JOB_STOPPED_CODE) throw error;
+          const pageError = error instanceof SearchPageError;
+          if (!pageError && error?.name !== "TimeoutError" && error?.code !== JOB_STOPPED_CODE) throw error;
+          const phase = context.phase;
 
           context.phase = "Teilstand speichern";
           await saveSearchProgress(database, search, userId, {
@@ -211,6 +224,8 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
           failedSearches += 1;
           console.error(jobErrorLog(error, {
             ...context,
+            phase,
+            ...(pageError ? error.details : {}),
             nextSearch: true,
             scannedPages,
             totalPages,
@@ -218,16 +233,6 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
             total,
           }));
           continue searchesLoop;
-        }
-        context.phase = "Suchseite auswerten";
-        const result = parseSearchPage(html, page);
-        if (page === 1) {
-          totalPages = Math.max(1, result.totalPages);
-          total = result.total;
-        }
-        if (totalPages > 1000) throw new Error(JOB_ERRORS.metadata);
-        if (result.urls.length > 0 && result.urls.every((entry) => seen.has(entry))) {
-          throw new Error(JOB_ERRORS.pagination);
         }
 
         context.phase = "Stellen speichern";

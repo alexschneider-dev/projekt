@@ -393,3 +393,63 @@ test("Ein Stopp bricht fetch mit dem Stoppsignal ab statt als Timeout zu gelten"
     code: "IMPORT_STOPPED",
   });
 });
+
+function visibleResults(count, status, ids) {
+  const links = fixture(1, ids.length, ids).split('">').slice(1).join('">');
+  return `<span data-at="search-jobs-count">${count}</span><span role="status">${status}</span>${links}`;
+}
+
+test("Sichtbare Trefferzahl und Navigation ersetzen fehlende Metadaten", () => {
+  const result = parseSearchPage(visibleResults("1.234", "Page 2 of 50", [5]), 2);
+  assert.equal(result.total, 1234);
+  assert.equal(result.totalPages, 50);
+  assert.equal(result.urls.length, 1);
+  assert.equal(parseSearchPage(visibleResults(28, "Seite 1 von 2", [1]), 1).totalPages, 2);
+  assert.equal(parseSearchPage(visibleResults(1, "", [1]), 1).totalPages, 1);
+  assert.equal(parseSearchPage(visibleResults(0, "", []), 1).total, 0);
+});
+
+test("Fehlende oder widersprüchliche Seitennavigation nicht als vollständigen Import werten", () => {
+  assert.throws(() => parseSearchPage(visibleResults(28, "", [1]), 1), { message: JOB_ERRORS.metadata });
+  assert.throws(() => parseSearchPage(visibleResults(28, "Page 1 of 2", [1]), 2), { message: JOB_ERRORS.pagination });
+  assert.throws(() => parseSearchPage(visibleResults(28, "Page 2 of 1", [1]), 2), { message: JOB_ERRORS.metadata });
+  assert.throws(() => parseSearchPage(visibleResults(28, "Page 1 of 2", []), 1), { message: JOB_ERRORS.links });
+});
+
+test("Maskierte JSON-Felder und als Zeichenketten gelieferte Zahlen lesen", () => {
+  const html = fixture(1, 26, [1]).replaceAll("&#34;", '\\"').replace(":26", ':"26"');
+  assert.equal(parseSearchPage(html, 1).totalPages, 2);
+});
+
+for (const failedPage of [1, 2]) {
+  test(`Parserfehler auf Seite ${failedPage} protokollieren und nächste Suchgruppe abschließen`, async (context) => {
+    const logs = [];
+    context.mock.method(console, "error", (line) => logs.push(JSON.parse(line)));
+    const database = databaseStub();
+    const progress = [];
+    database.jobSearch.findMany = async () => [1, 2].map((id) => ({
+      id,
+      url: `https://www.stepstone.de/jobs/test-${id}`,
+    }));
+    database.jobSearch.updateMany = async ({ data }) => progress.push(data);
+    const lock = { query: async () => ({ rows: [{ locked: true }] }) };
+    const load = async (url) => {
+      const first = url.pathname.endsWith("-1");
+      const page = Number(url.searchParams.get("page"));
+      if (first && page === failedPage) return "<html>Unbekannter Inhalt</html>";
+      return fixture(page, first ? 26 : 1, [first ? 11 : 22]);
+    };
+
+    await assert.rejects(importJobs(database, lock, load, "test-customer"), { message: JOB_ERRORS.partial });
+    assert.equal(progress.length, 2);
+    assert.equal(progress[0].lastScanComplete, false);
+    assert.equal(progress[0].lastScannedPages, failedPage - 1);
+    assert.equal(progress[0].lastResultCount, failedPage === 1 ? null : 26);
+    assert.equal(progress[1].lastScanComplete, true);
+    assert.equal(logs[0].phase, "Suchseite auswerten");
+    assert.equal(logs[0].visiblePagination, false);
+    assert.equal(logs[0].linkCount, 0);
+    assert.equal(logs[0].page, failedPage);
+    assert.ok(!JSON.stringify(logs).includes("Unbekannter Inhalt"));
+  });
+}
