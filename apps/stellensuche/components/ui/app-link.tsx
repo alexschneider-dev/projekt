@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 
 const variants = {
+  outline: "inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 py-2 text-center text-sm font-medium hover:bg-accent",
   text: "text-primary underline underline-offset-4",
   navigation: "underline underline-offset-4",
   brand: "font-semibold",

@@ -16,6 +16,7 @@ import {
   FieldError,
   FieldGroup,
 } from "@/components/ui/field";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { useJobCsvForm } from "@/hooks/jobs/use-job-csv-form";
@@ -93,26 +94,12 @@ function CsvUpload<Result>({
   );
 }
 
-function CsvSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <details className="max-w-md rounded-lg border border-border px-4 open:pb-4">
-      <summary className="cursor-pointer py-3 text-sm font-medium focus-visible:outline-primary">
-        {title}
-      </summary>
-      {children}
-    </details>
-  );
-}
-
 export function JobCsvUpload() {
   return (
-    <CsvSection title="Bewerbungen aus CSV übernehmen">
+    <Disclosure
+      title="Bewerbungen aus CSV übernehmen"
+      compact
+    >
       <Text variant="intro">
         Eine Spalte mit einem Link pro Zeile, optional mit Kopfzeile URL oder Link.
         Höchstens 2 MB und 10.000 Links. Vorhandene Stellen erhalten den Status „Beworben“.
@@ -128,7 +115,7 @@ export function JobCsvUpload() {
           </>
         )}
       />
-    </CsvSection>
+    </Disclosure>
   );
 }
 
@@ -140,7 +127,10 @@ type GroupCsvResult = {
 
 export function GroupCsvUpload() {
   return (
-    <CsvSection title="Kleine Gruppen aus CSV">
+    <Disclosure
+      title="Kleine Gruppen aus CSV"
+      compact
+    >
       <Text variant="intro">
         Eine Spalte mit einer Suchgruppe pro Zeile, optional mit der Kopfzeile „Suchgruppe“.
         Neue Gruppen sind aktiv. Beim CSV-Export des Blatts „StepStone Suchgruppen“ gilt
@@ -157,6 +147,6 @@ export function GroupCsvUpload() {
           </>
         )}
       />
-    </CsvSection>
+    </Disclosure>
   );
 }

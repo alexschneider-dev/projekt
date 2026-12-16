@@ -19,7 +19,6 @@ export function DeleteAllJobs() {
     <div className="space-y-2">
       <Button
         variant="outline"
-        className="text-destructive"
         disabled={mutation.isPending}
         onClick={confirmDeletion}
       >

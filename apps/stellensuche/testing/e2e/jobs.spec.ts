@@ -256,6 +256,7 @@ test("CSV-Upload setzt bekannte Links auf BEWORBEN und aktualisiert den Filter",
       exact: true
     })).toBeVisible();
     await expect(page.getByLabel("CSV-Datei")).toBeHidden();
+    await page.getByText("Aktionen", { exact: true }).click();
     await page.getByText("Bewerbungen aus CSV übernehmen").click();
     await page.getByLabel("CSV-Datei").setInputFiles({
       name: "stellen.csv",

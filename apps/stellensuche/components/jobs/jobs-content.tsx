@@ -7,9 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { JobsTable } from "./jobs-table";
 import { JobsFilter } from "./jobs-filter";
-import { DeleteAllJobs } from "./delete-all-jobs";
-import { JobCsvUpload } from "./job-csv-upload";
-import { JobAvailabilityControl } from "./job-availability-control";
+import { JobsActions } from "./jobs-actions";
 import { useJobsQuery } from "@/hooks/jobs/use-jobs-query";
 import { useJobsSearchParams } from "@/hooks/jobs/use-jobs-search-params";
 import { ERROR_JOBS } from "@/lib/http/errors/jobs";
@@ -57,11 +55,7 @@ export function JobsContent() {
         erscheinen bei Datumssortierung zuletzt und bei einem Zeitfilter nicht in der Liste.
       </Text>
       <div className="space-y-8">
-        <JobAvailabilityControl pending={query.data?.pendingTotal} />
-        <div className="flex flex-wrap items-start gap-4">
-          <JobCsvUpload />
-          <DeleteAllJobs />
-        </div>
+        <JobsActions result={query.isError ? undefined : query.data} />
         <JobsFilter
           filters={filters}
           setStatus={setStatus}
