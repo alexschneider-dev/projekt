@@ -23,7 +23,7 @@ export function useJobImport() {
       method: "GET",
       signal,
     }),
-    refetchInterval: 5000,
+    refetchInterval: query => query.state.data?.stopRequested ? 1000 : 5000,
   });
   const mutation = useAppMutation<RequestJobImportResult, void>({
     mutationFn: () => fetchJson(ROUTES.jobsImportApi, { method: "POST" }),

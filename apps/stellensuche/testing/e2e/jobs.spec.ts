@@ -2,6 +2,7 @@ import {
   test,
   expect,
   login,
+  withImportLock,
 } from "../support/fixtures";
 import { ROUTES } from "@/testing/support/routes";
 import { ERROR_JOBS } from "@/lib/http/errors/jobs";
@@ -343,17 +344,19 @@ test("Laufende Hauptsuche stoppen und den bestätigten Stopp anzeigen", async ({
   });
   await login(page.request, account.email);
   await page.goto(ROUTES.jobSearches);
-  await page.getByRole("button", {
-    name: "Suche stoppen",
-    exact: true
-  }).click();
-  await expect(page.getByRole("button", { name: "Wird gestoppt …" })).toBeDisabled();
-  // Der deaktivierte Button erscheint bereits während der noch laufenden HTTP-Anfrage.
-  await expect.poll(async () => {
-    const state = await database.jobImportState.findUniqueOrThrow({ where: { userId: account.id } });
+  await withImportLock(database, async () => {
+    await page.getByRole("button", {
+      name: "Suche stoppen",
+      exact: true
+    }).click();
+    await expect(page.getByRole("button", { name: "Wird gestoppt …" })).toBeDisabled();
+    // Der deaktivierte Button erscheint bereits während der noch laufenden HTTP-Anfrage.
+    await expect.poll(async () => {
+      const state = await database.jobImportState.findUniqueOrThrow({ where: { userId: account.id } });
 
-    return state.stopRequested;
-  }).toBe(true);
+      return state.stopRequested;
+    }).toBe(true);
+  });
   await database.jobImportState.update({
     where: { userId: account.id },
     data: {

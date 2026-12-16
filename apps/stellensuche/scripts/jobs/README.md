@@ -4,6 +4,16 @@ Der Import liest vor jedem Durchlauf die aktiven Suchgruppen aus der
 PostgreSQL-Tabelle `JobGroup` und lädt die kombinierten Suchseiten per HTTP.
 Ohne aktive Kombination sendet er keine Suchanfragen.
 
+„Semantische Treffer importieren“ ist pro Konto standardmäßig aus und gilt ab
+dem nächsten manuellen oder geplanten Lauf für alle Kombinationen. Nur eindeutige
+StepStone-Empfehlungen (`semantic`) werden übersprungen. Haupttreffer, regionale
+Treffer und unklare Zuordnungen bleiben erhalten. Bei konsistenten Portalzahlen
+endet der Abruf, sobald alle Haupt- und Regionaltreffer erfasst sind. Die
+Gesamtzahlen beziehen sich weiterhin auf das Portal. „Letzte Abrufe“ zeigt
+Main, Regional und Semantic für die gesamte Suche einschließlich übersprungener
+Empfehlungen. Unbekannt ist der Rest der Gesamtzahl. Ohne plausible Zähler
+ist die Aufteilung nur bei vollständig vorliegenden Trefferlisten verfügbar. Der Schalter löscht keine Stellen.
+
 Der Import berechnet die Seitenzahl aus Trefferzahl und Seitengröße. Fehlen
 Metadaten, wertet er die sichtbare Trefferzahl und die Seitennavigation aus.
 Ohne Navigation gilt eine einzelne Seite nur bei exakt passender Linkzahl als vollständig.
@@ -40,6 +50,19 @@ Sie füllt sich ab dem nächsten Durchlauf mit dem aktualisierten Importdienst.
 `20261215170000_remove_single_searches` entfernt die Einzel-URLs samt ihren
 Abrufständen. Gespeicherte Stellen und bestehende Gruppen bleiben erhalten.
 
+Die Migration `20261216140000_listing_matches` vor dem Aktualisieren von
+Anwendung und Importdienst anwenden. Der Import speichert pro Stelle jede
+gefundene Kombination aus Suchbereich und Suchbegriff einmal. Frühere
+Zuordnungen zu großen Gruppen bleiben erhalten. Die kleine Gruppe wird
+bei einem erneuten Fund ergänzt. Bei zwei gesetzten Gruppenfiltern muss
+genau diese Kombination die Stelle gefunden haben.
+
+„Archivieren“ deaktiviert eine kleine Gruppe und blendet sie in der regulären
+Liste und den letzten Abrufen aus. Der nächste Suchlauf überspringt sie.
+Im Stellenfilter bleibt sie als „archiviert“ auswählbar. Im Archiv lässt
+sie sich als inaktive Gruppe wiederherstellen. Archivierte Gruppen zählen
+zum Kontingent. Ein CSV-Import lässt ihren Zustand unverändert.
+
 Neue Stellen speichern alle großen Gruppen, über die sie gefunden werden.
 Deaktivierte Bereiche bleiben zum Filtern früherer Funde verfügbar.
 Beim Wiederfund einer Bestandsstelle ergänzt der Import fehlende Suchbereiche
@@ -50,7 +73,13 @@ einmal. Maßgeblich sind die Treffer der jeweiligen StepStone-Vorlage einschlie�
 ihres Suchradius. Gruppennamen allein lösen keine geografische Zuordnung aus.
 Der Import liest Veröffentlichungs- und Ablaufzeitpunkt aus den
 zugehörigen StepStone-Daten, sofern eindeutig vorhanden. In „Stellen“ lassen
-sich Status, Bereich und Zeitraum kombinieren. Die separate Sortierung nach
+sich Status, Bereich, Suchbegriff, Trefferart und Zeitraum kombinieren.
+Die Trefferart wird pro Stelle und Suchkombination gespeichert. Ein Wiederfund
+mit eindeutiger Kategorie aktualisiert genau diese Zuordnung. Ohne Kategorie
+bleibt eine bekannte Zuordnung erhalten. „Unbekannt“ umfasst Treffer ohne
+Klassifizierung und bei fehlender Begriffsauswahl auch Stellen ohne Zuordnung
+im gewählten Bereich. Die Liste zeigt jede Stelle pro Auswahl nur einmal.
+Die separate Sortierung nach
 Fund oder Veröffentlichung ändert keine Importparameter. Undatierte Stellen
 stehen bei Veröffentlichungssortierung zuletzt und fehlen bei Zeitfiltern.
 
@@ -109,7 +138,14 @@ Während eines laufenden Imports beendet „Suche stoppen“ den gesamten aktuel
 Durchlauf dieses Benutzers. Der Dienst prüft den Auftrag jede Sekunde und bricht
 auch laufende HTTP-Abrufe sowie Wartepausen ab. Bereits gespeicherte Stellen bleiben
 erhalten; die aktuelle Suchgruppe erhält einen unvollständigen Teilstand. Die
-Oberfläche bestätigt den Stopp nach ihrer nächsten Statusabfrage (alle fünf Sekunden).
+Oberfläche fragt bei ausstehendem Stopp jede Sekunde nach dem Status.
+
+Beim Start und im Leerlauf prüft der Dienst, ob noch als laufend markierte
+Importe vorhanden sind. Nur bei freier PostgreSQL-Importsperre schließt er
+sie als fehlgeschlagen oder bei vorliegendem Stoppwunsch als gestoppt ab.
+Die Stoppaktion prüft dies für das angemeldete Konto auch direkt. Bereits
+gespeicherte Treffer, vorgemerkte Aufträge und Termine bleiben erhalten.
+Bei einem verwaisten Lauf ist die Zahl neuer Treffer unbekannt.
 Die gespeicherte tägliche Suchzeit bleibt aktiv; der Stopp-Button deaktiviert keine Suchgruppen.
 Dafür ist die Migration `20261115230000_import_stop` erforderlich.
 

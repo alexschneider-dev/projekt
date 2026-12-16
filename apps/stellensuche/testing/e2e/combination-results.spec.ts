@@ -47,6 +47,9 @@ test("Kombinierte Abrufe aktualisieren sich und bleiben nach Neuladen sichtbar",
       lastRequestUrl,
       lastScannedCount: 25,
       lastResultCount: 48,
+      lastMainCount: 8,
+      lastRegionalCount: 2,
+      lastSemanticCount: 37,
       lastScannedPages: 1,
       lastTotalPages: 2,
       lastScanComplete: false,
@@ -65,6 +68,8 @@ test("Kombinierte Abrufe aktualisieren sich und bleiben nach Neuladen sichtbar",
   await expect(combinations).toContainText("Unvollständig");
   await expect(combinations.locator("time")).toHaveAttribute("datetime", lastFetchedAt.toISOString());
   await expect(combinations.locator("time")).toContainText("13:15");
+  await expect(combinations).toContainText("Main 8 · Regional 2 · Semantic 37 · Unbekannt 1");
   await page.reload();
+  await expect(combinations).toContainText("Main 8 · Regional 2 · Semantic 37 · Unbekannt 1");
   await expect(combinations).toContainText("25 von 48 Treffern erfasst");
 });

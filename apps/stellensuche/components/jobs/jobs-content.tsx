@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { JobsTable } from "./jobs-table";
 import { JobsFilter } from "./jobs-filter";
+import { DeleteAllJobs } from "./delete-all-jobs";
 import { JobCsvUpload } from "./job-csv-upload";
 import { JobAvailabilityControl } from "./job-availability-control";
 import { useJobsQuery } from "@/hooks/jobs/use-jobs-query";
@@ -18,6 +19,8 @@ export function JobsContent() {
   const {
     filters,
     setScope,
+    setTerm,
+    setSection,
     setDays,
     setSort,
     setPage,
@@ -55,11 +58,17 @@ export function JobsContent() {
       </Text>
       <div className="space-y-8">
         <JobAvailabilityControl pending={query.data?.pendingTotal} />
-        <JobCsvUpload />
+        <div className="flex flex-wrap items-start gap-4">
+          <JobCsvUpload />
+          <DeleteAllJobs />
+        </div>
         <JobsFilter
           filters={filters}
           setStatus={setStatus}
           setScope={setScope}
+          setTerm={setTerm}
+          sections={query.data?.sections ?? []}
+          setSection={setSection}
           setDays={setDays}
           setSort={setSort}
         />

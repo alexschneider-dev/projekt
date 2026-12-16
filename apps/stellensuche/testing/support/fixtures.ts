@@ -11,6 +11,7 @@ import {
   createHash,
   randomUUID,
 } from "node:crypto";
+import { LOCK_ID } from "@/scripts/jobs/recovery.mjs";
 import { hashPassword } from "@/lib/auth/password.mjs";
 import {
   USER,
@@ -78,6 +79,13 @@ export const test = base.extend<Fixtures>({
     }
   },
 });
+
+export async function withImportLock(database: PrismaClient, action: () => Promise<void>) {
+  await database.$transaction(async transaction => {
+    await transaction.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(${LOCK_ID}::bigint)`;
+    await action();
+  }, { timeout: 20_000 });
+}
 
 export async function login(request: APIRequestContext, email: string, password = TEST_PASSWORD) {
   const csrfResponse = await request.get(ROUTES.authCsrf);

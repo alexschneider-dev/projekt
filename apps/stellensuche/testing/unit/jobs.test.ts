@@ -40,6 +40,16 @@ describe("Stellen: Validierung und URL-Zustand", () => {
     ]);
   });
 
+  it("prüft die Trefferart und erhält sie beim Seitenwechsel", () => {
+    const query = jobsQuerySchema.parse({ section: "regional", term: "7", scope: "2" });
+    const params = new URLSearchParams(createJobsQueryString("", 3, undefined, query));
+    expect(params.get("section")).toBe("regional");
+    expect(params.get("scope")).toBe("2");
+    expect(params.get("term")).toBe("7");
+    expect(createJobsQueryString("section=regional", 1)).toBe("");
+    expect(jobsQuerySchema.safeParse({ section: "all" }).success).toBe(false);
+  });
+
   it("prüft Statuswerte und erhält Filter beim Seitenwechsel", () => {
     expect(jobsQuerySchema.parse({ status: "BEWORBEN" }).status).toBe("BEWORBEN");
     expect(jobsQuerySchema.parse({ status: "PENDING" }).status).toBe("PENDING");

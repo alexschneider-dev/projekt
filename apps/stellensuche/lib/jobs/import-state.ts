@@ -1,3 +1,4 @@
+import { recoverImports } from "@/scripts/jobs/recovery.mjs";
 import { nextScheduledRun } from "@/scripts/jobs/schedule.mjs";
 import { prisma } from "@/lib/prisma";
 
@@ -37,14 +38,20 @@ export async function requestJobImport(userId: string) {
 }
 
 export async function stopJobImport(userId: string) {
-  const result = await prisma.jobImportState.updateMany({
-    where: {
-      userId,
-      running: true,
-    },
-    data: { stopRequested: true },
+  return prisma.$transaction(async transaction => {
+    const result = await transaction.jobImportState.updateMany({
+      where: {
+        userId,
+        running: true,
+      },
+      data: { stopRequested: true },
+    });
+    if (!result.count) return { stopRequested: false };
+
+    const recovered = await recoverImports(transaction, userId);
+
+    return { stopRequested: recovered === 0 };
   });
-  return { stopRequested: result.count > 0 };
 }
 
 export async function updateJobSchedule(userId: string, scheduleTime: string | null) {

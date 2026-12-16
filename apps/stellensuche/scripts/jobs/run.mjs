@@ -5,6 +5,7 @@ import { PrismaClient } from "@prisma/client";
 import { JOB_ERRORS } from "./errors/index.mjs";
 import { jobErrorLog } from "./errors/log.mjs";
 import { checkNextListing } from "./availability.mjs";
+import { recoverImports } from "./recovery.mjs";
 import { importJobs } from "./import.mjs";
 import {
   IMPORT_INTERVAL_MS,
@@ -22,6 +23,15 @@ async function run() {
   const once = process.argv.includes("--once");
   try {
     do {
+      const running = await database.jobImportState.findFirst({
+        where: { running: true },
+        select: { id: true },
+      });
+      if (running) {
+        const recovered = await database.$transaction(transaction => recoverImports(transaction));
+        if (recovered) console.log(`Verwaiste Suchläufe abgeschlossen: ${recovered}.`);
+      }
+
       const users = await loadImportUsers(database);
       let blocked = false;
       let checked = false;

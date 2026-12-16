@@ -8,6 +8,7 @@ import {
   claimScheduledImport,
 } from "../../scripts/jobs/schedule.mjs";
 import { JOB_ERRORS } from "../../scripts/jobs/errors/index.mjs";
+import { recoverImports } from "../../scripts/jobs/recovery.mjs";
 import { importJobs } from "../../scripts/jobs/import.mjs";
 import { loadSearches } from "../../scripts/jobs/searches.mjs";
 import { TEST_DATABASE_URL } from "../support/environment.mjs";
@@ -320,6 +321,17 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
         },
       });
       assert.deepEqual(found.scopeIds, scopeIds);
+      for (const listingId of [
+        found.id,
+        old.id,
+      ]) {
+        assert.equal(await database.jobListingMatch.count({
+          where: {
+            userId,
+            listingId,
+          },
+        }), 4);
+      }
 
       const results = await database.jobCombinationResult.findMany({ where: { userId } });
       assert.equal(results.length, 4);
@@ -361,6 +373,70 @@ test("PostgreSQL: Suchliste, Pagination, Duplikate, Reihenfolge und Importsperre
       const remaining = await loadSearchUrls(database, userId);
       assert.equal(remaining.length, 2);
       assert.ok(remaining.every(url => !url.includes("orderByField")));
+
+      const termId = results[0].termId;
+      await database.jobGroup.update({
+        where: { id: termId },
+        data: {
+          active: false,
+          archived: true,
+        },
+      });
+      const searches = await loadSearches(database, userId);
+      assert.equal(searches.length, 1);
+      assert.notEqual(searches[0].termId, termId);
+      assert.equal(await database.jobListingMatch.count({
+        where: {
+          userId,
+          termId,
+          listingId: old.id,
+        },
+      }), 2);
+      // Der alte Dienst hält seine Sperre noch. Auch ein zweiter Dienst darf den Lauf nicht beenden.
+      const nextScheduledAt = new Date(Date.now() + 3600000);
+      await database.jobImportState.update({
+        where: { userId },
+        data: {
+          running: true,
+          stopRequested: true,
+          inserted: 42,
+          nextScheduledAt,
+        },
+      });
+      await database.jobImportState.update({
+        where: { userId: other.id },
+        data: {
+          running: true,
+          stopRequested: false,
+        },
+      });
+      await client.query("SELECT pg_advisory_lock(74195621)");
+      try {
+        assert.equal(await recoverImports(database), 0);
+        const running = await database.jobImportState.findUniqueOrThrow({ where: { userId } });
+        assert.ok(running.running && running.stopRequested);
+      } finally {
+        await client.query("SELECT pg_advisory_unlock(74195621)");
+      }
+
+      // Nach Freigabe räumt die API nur das eigene Konto auf, der Dienst anschließend den Rest.
+      assert.equal(await recoverImports(database, userId), 1);
+      const stopped = await database.jobImportState.findUniqueOrThrow({ where: { userId } });
+      assert.equal(stopped.running, false);
+      assert.equal(stopped.stopRequested, false);
+      assert.equal(stopped.stopped, true);
+      assert.equal(stopped.succeeded, null);
+      assert.equal(stopped.inserted, 0);
+      assert.deepEqual(stopped.nextScheduledAt, nextScheduledAt);
+      assert.ok(stopped.finishedAt instanceof Date);
+      assert.ok(await database.jobListing.findUnique({ where: { id: old.id } }));
+      assert.equal(await recoverImports(database), 1);
+      const failed = await database.jobImportState.findUniqueOrThrow({ where: { userId: other.id } });
+      assert.equal(failed.running, false);
+      assert.equal(failed.stopped, false);
+      assert.equal(failed.succeeded, false);
+      assert.equal(await recoverImports(database), 0);
+
       throw rollback;
     }, { timeout: 30_000 });
   } catch (error) {

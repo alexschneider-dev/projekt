@@ -40,7 +40,19 @@ for (const [file, service] of Object.entries(callers)) {
     const deploy = workflow.jobs.deploy;
 
     assert.equal(deploy.needs, "build");
-    assert.equal(deploy.if, "${{ inputs.deploy }}");
+    if (service === "nextjs" || service === "marketplace") {
+      const option = workflow.on.workflow_dispatch.inputs.run_tests;
+      assert.equal(option.type, "boolean");
+      assert.equal(option.default, true);
+      assert.equal(workflow.jobs.tests.if, "inputs.run_tests");
+      const condition = workflow.jobs.build.if;
+      assert.ok(condition.includes("!cancelled()"));
+      assert.ok(condition.includes("inputs.run_tests && needs.tests.result == 'success'"));
+      assert.ok(condition.includes("!inputs.run_tests && needs.tests.result == 'skipped'"));
+      assert.equal(deploy.if, "${{ !cancelled() && inputs.deploy && needs.build.result == 'success' }}");
+    } else {
+      assert.equal(deploy.if, "${{ inputs.deploy }}");
+    }
     assert.equal(deploy.uses, "./.github/workflows/shared-deploy-service.yml");
     assert.equal(deploy.with.service, service);
     assert.equal(deploy.with.version, "${{ inputs.version }}");
@@ -91,6 +103,7 @@ test("Sicherheitsprüfung bleibt unabhängig von Testbuilds und blockiert Releas
 
   const release = read(".github/workflows/stellensuche-deploy.yml");
   assert.ok(release.jobs.build.needs.includes("audit"));
+  assert.ok(release.jobs.build.if.includes("needs.audit.result == 'success'"));
   assert.ok(release.jobs.build.needs.includes("tests"));
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "apps/stellensuche/package.json"), "utf8"));
   assert.equal(manifest.scripts.prebuild, "npm run audit:dependencies");
@@ -120,7 +133,7 @@ test("Nur der Sicherheits-Audit läuft täglich; Browserjobs verwenden eine fest
   }
 });
 
-test("Pushes bleiben schnell und Anwendungsbuilds verlangen die umfangreichen Prüfungen", () => {
+test("Pushes bleiben schnell und optionale Release-Tests umfassen alle Browser", () => {
   const tests = read(".github/workflows/stellensuche-tests.yml");
   const release = read(".github/workflows/stellensuche-deploy.yml");
   const fast = tests.jobs.pruefungen.steps.map((step) => step.run ?? "").join("\n");
@@ -139,7 +152,7 @@ test("Pushes bleiben schnell und Anwendungsbuilds verlangen die umfangreichen Pr
   }
 
   assert.equal(release.jobs.tests.with.full, true);
-  assert.equal(release.jobs.tests.with.browser_matrix, false);
+  assert.equal(release.jobs.tests.with.browser_matrix, true);
   assert.equal(tests.jobs.integration.if, "inputs.full == true");
   assert.equal(tests.jobs.integration.needs, "pruefungen");
   assert.equal(tests.jobs.visuell.if, "inputs.full == true");

@@ -8,9 +8,11 @@ import {
   checkApiRequest,
 } from "@/lib/http/checks";
 import {
+  deleteAllJobsSchema,
   jobsQuerySchema,
   updateJobStatusSchema,
 } from "@/lib/schemas/jobs/jobs.schema";
+import { deleteAllJobs } from "@/lib/jobs/delete-all";
 import { listJobs } from "@/lib/jobs/list";
 import { prisma } from "@/lib/prisma";
 import { JOB_LINK_SELECT } from "@/lib/jobs/select";
@@ -45,4 +47,14 @@ export const PATCH = apiHandler(async (request) => {
     select: JOB_LINK_SELECT,
   });
   return successResponse(result);
+});
+
+export const DELETE = apiHandler(async (request) => {
+  const apiGate = await requireRole();
+  if (!apiGate.ok) return apiGate.response;
+
+  const body = await checkApiRequest(request, deleteAllJobsSchema);
+  if (!body.ok) return body.response;
+
+  return successResponse(await deleteAllJobs(apiGate.user.id));
 });

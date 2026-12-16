@@ -102,11 +102,12 @@ function databaseStub() {
       upsert: async () => ({}),
       findUniqueOrThrow: async () => ({ stopRequested: false }),
     },
+    jobListingMatch: { createMany: async () => ({ count: 1 }) },
     jobGroup: { findMany: async () => groups("test") },
     jobCombinationResult: { upsert: async () => ({}) },
     jobListing: {
       findMany: async () => [],
-      createMany: async () => ({ count: 1 }),
+      createManyAndReturn: async ({ data }) => data.map(({ url }, id) => ({ id, url })),
     },
   };
 }
@@ -115,9 +116,9 @@ test("Vorhandene Links bleiben unverändert; nur neue Links einfügen", async ()
   let inserted;
   const database = databaseStub();
   database.jobListing.findMany = async () => [{ url: "bekannt" }];
-  database.jobListing.createMany = async (options) => {
+  database.jobListing.createManyAndReturn = async (options) => {
     inserted = options;
-    return { count: 1 };
+    return [{ id: 1 }];
   };
   assert.equal(await saveNewUrls(database, [
     "bekannt",
@@ -125,6 +126,7 @@ test("Vorhandene Links bleiben unverändert; nur neue Links einfügen", async ()
     "neu",
   ], "test-customer"), 1);
   assert.deepEqual(inserted, {
+    select: { id: true, url: true },
     data: [{
       url: "neu",
       userId: "test-customer",
@@ -295,6 +297,9 @@ test("Timeout auf Seite sieben speichert sechs Seiten und 150 von 266 Treffern",
   assert.deepEqual(progress[0].update, {
     lastRequestUrl: firstPageUrl,
     lastResultCount: 266,
+    lastMainCount: null,
+    lastRegionalCount: null,
+    lastSemanticCount: null,
     lastTotalPages: 11,
     lastScannedPages: 6,
     lastScannedCount: 150,
@@ -462,14 +467,14 @@ test("Portaldaten über den bereinigten Link zuordnen und fehlende Daten beim Wi
   database.jobListing.findMany = async ({ where }) => where.OR ? [] : [{ url: result.urls[0] }];
   const updates = [];
   database.jobListing.updateMany = async update => updates.push(update);
-  database.jobListing.createMany = async ({ data }) => {
+  database.jobListing.createManyAndReturn = async ({ data }) => {
     assert.deepEqual(data, [{
       userId: "test",
       url: result.urls[1],
       publishedAt: new Date(items[0].datePosted),
       validThrough: new Date(items[0].publishToDate),
     }]);
-    return { count: 1 };
+    return [{ id: 1 }];
   };
   assert.equal(await saveNewUrls(database, result.urls, "test", result.dates), 1);
   assert.deepEqual(updates, [{
@@ -536,4 +541,84 @@ test("Beim Wiederfund bestehende Datumsangaben erhalten und widersprüchliche Ze
     },
     data: { validThrough },
   }]);
+});
+
+
+function sectionPage(page, sections, counters) {
+  const ids = sections.map((_, index) => page * 100 + index);
+  const items = ids.map((id, index) => ({
+    url: "/stellenangebote--Test--" + id + "-inline.html",
+    section: sections[index],
+  }));
+  const state = JSON.stringify({ searchResults: { items, meta: { counters } } });
+  return fixture(page, 26, ids)
+    + '<script>window.__PRELOADED_STATE__["app-unifiedResultlist"] = ' + state + ';</script>';
+}
+
+async function runSectionImport(includeSemantic, html) {
+  const database = databaseStub();
+  const saved = [];
+  let progress;
+  if (includeSemantic !== undefined) database.jobImportState.findUnique = async () => ({ includeSemantic });
+  database.jobCombinationResult.upsert = async ({ update }) => { progress = update; };
+  database.jobListing.createManyAndReturn = async ({ data }) => {
+    saved.push(...data.map(row => row.url));
+    return data.map(({ url }, id) => ({ id, url }));
+  };
+  const lock = { query: async () => ({ rows: [{ locked: true }] }) };
+  const load = url => html(Number(url.searchParams.get("page")));
+  await importJobs(database, lock, load, "test-customer");
+  return { saved, progress };
+}
+
+test("Standardimport übernimmt Haupt- und Regionaltreffer und spart reine Empfehlungsseiten", async () => {
+  const counters = { main: 1, regional: 1, semantic: 24 };
+  const html = page => sectionPage(page, page === 1
+    ? ["main", "regional", ...Array(23).fill("semantic")] : ["semantic"], counters);
+  const { saved, progress } = await runSectionImport(undefined, html);
+  assert.deepEqual(saved, [100, 101].map(id => "https://www.stepstone.de/stellenangebote--Test--" + id + "-inline.html"));
+  assert.equal(progress.lastScannedPages, 1);
+  assert.equal(progress.lastTotalPages, 2);
+  assert.equal(progress.lastScannedCount, 2);
+  assert.equal(progress.lastMainCount, 1);
+  assert.equal(progress.lastRegionalCount, 1);
+  assert.equal(progress.lastSemanticCount, 24);
+  assert.equal(progress.lastScanComplete, true);
+  const all = await runSectionImport(true, html);
+  assert.equal(all.saved.length, 26);
+  assert.equal(all.progress.lastScannedPages, 2);
+});
+
+test("Reine Empfehlungen ergeben einen erfolgreichen leeren Import", async () => {
+  const { saved, progress } = await runSectionImport(false, page =>
+    sectionPage(page, Array(25).fill("semantic"), { main: 0, regional: 0, semantic: 26 }));
+  assert.equal(saved.length, 0);
+  assert.equal(progress.lastScannedPages, 1);
+  assert.equal(progress.lastScanComplete, true);
+});
+
+test("Unklare Kategorien behalten und trotz Empfehlungen weitere Seiten prüfen", async () => {
+  const { saved, progress } = await runSectionImport(false, page =>
+    sectionPage(page, page === 1 ? [undefined, "semantic", "neu"] : ["main"], undefined));
+  assert.equal(saved.length, 3);
+  assert.match(saved[2], /--200-inline/);
+  assert.equal(progress.lastScannedPages, 2);
+});
+
+test("Portalzahlen nur einmal zählen und unbekannte Treffer als Rest erhalten", async () => {
+  const { progress } = await runSectionImport(true, page =>
+    sectionPage(page, page === 1 ? ["main", "regional"] : ["semantic"], { main: 1, regional: 1, semantic: 23 }));
+  assert.equal(progress.lastMainCount, 1);
+  assert.equal(progress.lastRegionalCount, 1);
+  assert.equal(progress.lastSemanticCount, 23);
+  assert.equal(progress.lastResultCount, 26);
+});
+
+test("Ohne Zähler die vollständige Liste vor dem Filtern auswerten", async () => {
+  const { progress } = await runSectionImport(false, page =>
+    sectionPage(page, page === 1 ? ["main", ...Array(24).fill("semantic")] : ["neu"], undefined));
+  assert.equal(progress.lastMainCount, 1);
+  assert.equal(progress.lastRegionalCount, 0);
+  assert.equal(progress.lastSemanticCount, 24);
+  assert.equal(progress.lastScannedCount, 2);
 });

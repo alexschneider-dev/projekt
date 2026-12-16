@@ -14,6 +14,7 @@ import type {
 type Groups = {
   groups: JobGroup[];
   newestFirst: boolean;
+  includeSemantic: boolean;
   canImportCsv: boolean;
 };
 

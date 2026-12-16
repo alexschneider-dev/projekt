@@ -21,10 +21,12 @@ export function createJobsQueryString(
   current: string,
   page: number,
   status?: JobStatus,
-  options: Pick<JobsQuery, "sort" | "days" | "scope"> = {},
+  options: Pick<JobsQuery, "sort" | "days" | "scope" | "term" | "section"> = {},
 ) {
   const params = new URLSearchParams(createPageQueryString(current, page));
   setOrDelete(params, "scope", options.scope);
+  setOrDelete(params, "term", options.term);
+  setOrDelete(params, "section", options.section);
   setOrDelete(params, "days", options.days);
   setOrDelete(params, "sort", options.sort);
   setOrDelete(params, "status", status === undefined ? undefined : String(status));

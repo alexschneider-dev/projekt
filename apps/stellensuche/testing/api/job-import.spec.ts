@@ -2,6 +2,7 @@ import {
   test,
   expect,
   login,
+  withImportLock,
 } from "../support/fixtures";
 import { ROUTES } from "@/testing/support/routes";
 import { HTTP_STATUS } from "@/lib/http/status";
@@ -69,12 +70,14 @@ test("Stoppauftrag ist geschützt und betrifft nur den eigenen laufenden Import"
     data: { running: true },
   });
   await login(request, own.email);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    expect(await (await request.delete(ROUTES.jobsImportApi)).json()).toEqual({ stopRequested: true });
-  }
-  expect((await database.jobImportState.findUniqueOrThrow({ where: { userId: own.id } })).stopRequested).toBe(true);
-  expect((await database.jobImportState.findUniqueOrThrow({ where: { userId: other.id } })).stopRequested).toBe(false);
-  expect(await (await request.post(ROUTES.jobsImportApi)).json()).toEqual({ requested: false });
+  await withImportLock(database, async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await (await request.delete(ROUTES.jobsImportApi)).json()).toEqual({ stopRequested: true });
+    }
+    expect((await database.jobImportState.findUniqueOrThrow({ where: { userId: own.id } })).stopRequested).toBe(true);
+    expect((await database.jobImportState.findUniqueOrThrow({ where: { userId: other.id } })).stopRequested).toBe(false);
+    expect(await (await request.post(ROUTES.jobsImportApi)).json()).toEqual({ requested: false });
+  });
   await database.jobImportState.update({
     where: { userId: own.id },
     data: {

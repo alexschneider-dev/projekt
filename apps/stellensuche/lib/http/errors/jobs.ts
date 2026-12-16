@@ -3,6 +3,16 @@ import type { ApiErrorDefinition } from "./types";
 
 
 export const ERROR_JOBS = {
+  DELETE_BUSY: {
+    status: HTTP_STATUS.CONFLICT,
+    code: "JOB_DELETE_BUSY",
+    message: "Bitte warte, bis die Suche oder die Verfügbarkeitsprüfung abgeschlossen ist, oder stoppe sie vor dem Löschen.",
+  },
+  INVALID_SECTION: {
+    status: HTTP_STATUS.BAD_REQUEST,
+    code: "INVALID_JOB_SECTION",
+    message: "Bitte wähle eine gültige Trefferart.",
+  },
   INVALID_SORT: {
     status: HTTP_STATUS.BAD_REQUEST,
     code: "INVALID_JOB_SORT",

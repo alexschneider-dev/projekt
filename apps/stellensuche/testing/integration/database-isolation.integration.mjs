@@ -156,6 +156,7 @@ test("Eine Datenbank: Bestandsumzug und gegenseitige Schema-Isolation", { timeou
   assert.equal(await prisma.jobListing.count(), 2);
   assert.equal(await prisma.jobAvailability.count(), 0);
   assert.equal(await prisma.jobGroup.count(), 0);
+  assert.equal(await prisma.jobListingMatch.count(), 0);
   assert.equal(await prisma.jobCombinationResult.count(), 0);
 
   sql("provision-app.sql", "andere_anwendung");

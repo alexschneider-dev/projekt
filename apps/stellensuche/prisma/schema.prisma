@@ -54,6 +54,7 @@ enum JobStatus {
 }
 
 model JobListing {
+  matches      JobListingMatch[]
   scopeIds     Int[] @default([])
   trackScopes  Boolean @default(true)
   publishedAt  DateTime?
@@ -65,6 +66,7 @@ model JobListing {
   createdAt  DateTime @default(now())
   status     JobStatus @default(PENDING)
 
+  @@unique([userId, id])
   @@unique([userId, url])
   @@index([userId, createdAt, id])
   @@index([userId, publishedAt])
@@ -73,6 +75,7 @@ model JobListing {
 
 model JobImportState {
   newestFirst   Boolean @default(true)
+  includeSemantic Boolean @default(false)
   id            Int       @id @default(autoincrement())
   userId        String    @unique
   user          User      @relation(fields: [userId], references: [id])
@@ -116,11 +119,29 @@ model JobGroup {
   template String?
   active   Boolean @default(true)
 
+  archived Boolean @default(false)
+
+  scopeMatches JobListingMatch[] @relation("ScopeMatches")
+  termMatches  JobListingMatch[] @relation("TermMatches")
   scopeResults JobCombinationResult[] @relation("ScopeResults")
   termResults  JobCombinationResult[] @relation("TermResults")
 
   @@unique([userId, id])
   @@unique([userId, isScope, title])
+}
+
+model JobListingMatch {
+  section   String?
+  userId    String
+  listingId Int
+  scopeId   Int
+  termId    Int
+  listing   JobListing @relation(fields: [userId, listingId], references: [userId, id], onDelete: Cascade)
+  scope     JobGroup @relation("ScopeMatches", fields: [userId, scopeId], references: [userId, id], onDelete: Cascade)
+  term      JobGroup @relation("TermMatches", fields: [userId, termId], references: [userId, id], onDelete: Cascade)
+
+  @@id([userId, listingId, scopeId, termId])
+  @@index([userId, termId, scopeId, listingId])
 }
 
 model JobCombinationResult {
@@ -132,6 +153,9 @@ model JobCombinationResult {
   lastRequestUrl   String?
   lastFetchedAt    DateTime
   lastResultCount  Int?
+  lastMainCount     Int?
+  lastRegionalCount Int?
+  lastSemanticCount Int?
   lastScannedPages Int
   lastTotalPages   Int?
   lastScannedCount Int
