@@ -18,7 +18,11 @@ vi.mock("@/hooks/jobs/use-job-availability", () => ({
     action: {},
   }),
 }));
-vi.mock("@/hooks/jobs/use-jobs-query", () => ({ useDeleteAllJobs: () => ({}) }));
+const apply = vi.fn();
+vi.mock("@/hooks/jobs/use-jobs-query", () => ({
+  useDeleteAllJobs: () => ({}),
+  useApplyPage: () => ({ mutate: apply }),
+}));
 vi.mock("@/lib/query/use-app-mutation", () => ({ useAppMutation: () => ({}) }));
 
 function actions(page: number, urls: string[]) {
@@ -30,7 +34,7 @@ function actions(page: number, urls: string[]) {
     pageCount: urls.length ? 2 : 1,
     sections: [],
     items: urls.map((url, id) => ({
-      id,
+      id: (page - 1) * 2 + id + 1,
       url,
       status: "PENDING",
     })),
@@ -72,4 +76,20 @@ it("exportiert nach Seiten- und Filterwechsel nur die angezeigten Links in Tabel
   fireEvent.click(toggle);
   rerender(actions(1, []));
   expect(screen.queryByRole("link", { name: /als CSV herunterladen/ })).not.toBeInTheDocument();
+});
+
+it("verwendet nach dem Seitenwechsel nur die aktuell sichtbaren IDs", () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const { rerender } = render(actions(1, ["https://example.test/1"]));
+  fireEvent.click(screen.getByText("Aktionen"));
+  const button = screen.getByRole("button", { name: "Stellen dieser Seite als beworben markieren" });
+
+  rerender(actions(2, ["https://example.test/3"]));
+  fireEvent.click(button);
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining("auf Seite 2"));
+  expect(apply).toHaveBeenCalledExactlyOnceWith({ ids: [3] });
+  confirm.mockRestore();
+
+  rerender(actions(1, []));
+  expect(button).toBeDisabled();
 });

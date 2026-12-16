@@ -602,8 +602,12 @@ test("Beim Neuladen bleiben Filter und Stellenliste an ihrer Position", async ({
   await page.route("**/*.js*", route => route.abort());
   await page.reload();
   await expect(page.getByText("Pending: 1", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Letzte Prüfung · 1 von 1/)).toBeVisible();
+  const lastCheck = page.getByText(/Letzte Prüfung · 1 von 1/);
+  await expect(lastCheck).toBeHidden();
   await expect(table).toContainText(url);
   await expect(filter).toHaveValue("PENDING");
   expect(await positions()).toEqual(ready);
+
+  await page.getByText("Aktionen", { exact: true }).click();
+  await expect(lastCheck).toBeVisible();
 });

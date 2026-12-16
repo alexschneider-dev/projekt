@@ -4,6 +4,8 @@ import { jobSearchUrlSchema } from "./search.mjs";
 import { ERROR_JOBS } from "@/lib/http/errors/jobs";
 
 
+export const JOBS_PAGE_SIZE = 100;
+
 const groupStatusSchema = z.object({
   active: z.boolean({ error: ERROR_JOBS.INVALID_SEARCH_STATUS.message }),
 }).strict();
@@ -93,6 +95,13 @@ export const updateJobStatusSchema = z.object({
     .max(2_147_483_647, ERROR_JOBS.INVALID_ID.message),
 });
 
+export const applyPageSchema = z.object({
+  ids: z.array(updateJobStatusSchema.shape.id)
+    .min(1, ERROR_JOBS.INVALID_SELECTION.message)
+    .max(JOBS_PAGE_SIZE, ERROR_JOBS.INVALID_SELECTION.message),
+}).strict();
+
+export type ApplyPageInput = z.infer<typeof applyPageSchema>;
 export type UpdateJobStatusInput = z.infer<typeof updateJobStatusSchema>;
 export type JobsQuery = z.output<typeof jobsQuerySchema>;
 

@@ -2,6 +2,7 @@ import { AppLink } from "@/components/ui/app-link";
 import { Disclosure } from "@/components/ui/disclosure";
 import { createPageCsv } from "@/lib/jobs/page-csv";
 import type { JobsPageResult } from "@/lib/types/jobs";
+import { ApplyPage } from "./apply-page";
 import { DeleteAllJobs } from "./delete-all-jobs";
 import { JobCsvUpload } from "./job-csv-upload";
 import { JobAvailabilityControl } from "./job-availability-control";
@@ -14,6 +15,7 @@ export function JobsActions({ result }: { result: JobsPageResult | undefined }) 
         <JobAvailabilityControl pending={result?.pendingTotal} />
         <div className="flex flex-wrap items-start gap-4">
           <JobCsvUpload />
+          <ApplyPage result={result} />
           {result && result.items.length > 0 && (
             <AppLink
               variant="outline"

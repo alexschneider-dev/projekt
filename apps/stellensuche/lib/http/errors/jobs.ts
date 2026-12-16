@@ -103,6 +103,11 @@ export const ERROR_JOBS = {
     code: "INVALID_STATUS",
     message: "Bitte wähle einen gültigen Stellenstatus: PENDING, BEWORBEN, NICHT_PASSEND oder AUSGELAUFEN.",
   },
+  INVALID_SELECTION: {
+    status: HTTP_STATUS.BAD_REQUEST,
+    code: "INVALID_JOB_SELECTION",
+    message: "Bitte wähle mindestens eine Stelle und höchstens eine Seite aus.",
+  },
   INVALID_ID: {
     status: HTTP_STATUS.BAD_REQUEST,
     code: "INVALID_JOB_ID",
