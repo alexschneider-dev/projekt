@@ -161,7 +161,10 @@ GitHub-Repository-Einstellungen verwaltet und hier nicht geändert.
 
 Die beiden Browserjobs verwenden fest Ubuntu 24.04. Die gemeinsame Action
 `install-playwright` installiert die Browser mit der lokal festgelegten
-Playwright-Version. APT wiederholt fehlgeschlagene Paketdownloads bis zu dreimal
+Playwright-Version der jeweiligen App. Auch der Marketplace verwendet diese Action.
+Während der Installation liest APT nur die Ubuntu-Quellen aus `ubuntu.sources`,
+damit ausgefallene Drittquellen die Browserprüfung nicht verhindern. Die temporäre
+APT-Konfiguration wird auch bei Fehlern entfernt. APT wiederholt Paketdownloads bis zu dreimal
 mit begrenzten Verbindungswartezeiten. Dauerhafte Downloadfehler bleiben sichtbar
 und lassen den Job fehlschlagen.
 

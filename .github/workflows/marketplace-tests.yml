@@ -92,7 +92,10 @@ jobs:
           npm run websocket:test:integration
       - run: npm run build
       - name: Chromium installieren
-        run: npx --no-install playwright install --with-deps chromium
+        uses: ./.github/actions/install-playwright
+        with:
+          app-directory: apps/marketplace
+          browsers: chromium
       - name: Desktop, Mobilansicht und Barrierefreiheit
         run: npm run test:e2e
       - name: HTTP-Anmeldung und Rollenrechte
