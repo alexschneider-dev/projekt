@@ -31,6 +31,8 @@ test("Alle Stellen löschen erfordert eine Bestätigung und schließt ausgefilte
   await page.goto(`${ROUTES.jobs}?status=PENDING`);
   const button = page.getByRole("button", { name: "Alle Stellen löschen" });
   await expect(page.getByText("Pending: 1", { exact: true })).toBeVisible();
+  await expect(button).toBeHidden();
+  await page.getByText("Aktionen", { exact: true }).click();
   page.once("dialog", dialog => dialog.dismiss());
   await button.click();
   expect(await database.jobListing.count({ where: { userId } })).toBe(2);
