@@ -6,6 +6,7 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { AppLink } from "@/components/ui/app-link";
+import { Text } from "@/components/ui/text";
 import { DataTable } from "@/components/ui/table/data-table";
 import { TablePagination } from "@/components/ui/table/table-pagination";
 import { JobStatusSelect } from "./job-status-select";
@@ -84,6 +85,9 @@ export function JobsTable({
 
   return (
     <div className="space-y-4">
+      <Text>
+        <strong>{result.total.toLocaleString("de-DE")} {result.total === 1 ? "Stelle" : "Stellen"}</strong>
+      </Text>
       <DataTable
         table={table}
         label="Gespeicherte Stellen"

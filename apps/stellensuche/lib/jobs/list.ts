@@ -4,11 +4,13 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { JOB_LINK_SELECT } from "./select";
-import { jobSectionSchema, type JobsQuery } from "@/lib/schemas/jobs/jobs.schema";
+import {
+  JOBS_PAGE_SIZE,
+  jobSectionSchema,
+  type JobsQuery,
+} from "@/lib/schemas/jobs/jobs.schema";
 import type { JobsPageResult } from "@/lib/types/jobs";
 
-
-export const JOBS_PAGE_SIZE = 100;
 
 export async function listJobs(userId: string, query: JobsQuery): Promise<JobsPageResult> {
   const {

@@ -3,9 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchJson } from "@/lib/http/fetch-json";
 import { ROUTES } from "@/lib/constants/routes";
+import type { markJobsApplied } from "@/lib/jobs/mark-applied";
 import type { deleteAllJobs } from "@/lib/jobs/delete-all";
 import { useAppMutation } from "@/lib/query/use-app-mutation";
 import type {
+  ApplyPageInput,
   JobsQuery,
   UpdateJobStatusInput,
 } from "@/lib/schemas/jobs/jobs.schema";
@@ -36,6 +38,16 @@ export function useUpdateJobStatus() {
   return useAppMutation<JobLink, UpdateJobStatusInput>({
     mutationFn: (body) => fetchJson(ROUTES.jobsApi, {
       method: "PATCH",
+      body,
+    }),
+    invalidateKeys: [["jobs"]],
+  });
+}
+
+export function useApplyPage() {
+  return useAppMutation<Awaited<ReturnType<typeof markJobsApplied>>, ApplyPageInput>({
+    mutationFn: body => fetchJson(ROUTES.jobsApi, {
+      method: "POST",
       body,
     }),
     invalidateKeys: [["jobs"]],

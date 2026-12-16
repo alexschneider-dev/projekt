@@ -1,4 +1,4 @@
-import { JobStatus } from "@prisma/client";
+import { markJobsApplied } from "./mark-applied";
 import { prisma } from "@/lib/prisma";
 import { parseJobCsv } from "./csv";
 
@@ -17,14 +17,7 @@ export async function applyJobsFromCsv(userId: string, content: string) {
       },
       select: { id: true },
     });
-    const updated = await database.jobListing.updateMany({
-      where: {
-        userId,
-        id: { in: existing.map((job) => job.id) },
-        status: { not: JobStatus.BEWORBEN },
-      },
-      data: { status: JobStatus.BEWORBEN },
-    });
+    const updated = await markJobsApplied(database, userId, existing.map(job => job.id));
 
     return {
       applied: updated.count,
