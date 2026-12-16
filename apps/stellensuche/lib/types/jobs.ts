@@ -20,6 +20,7 @@ export type RequestJobImportResult = Awaited<ReturnType<typeof requestJobImport>
 export type JobsSearchParams = Record<string, string | string[] | undefined>;
 
 export type JobsPageResult = {
+  sections: NonNullable<import("@/lib/schemas/jobs/jobs.schema").JobsQuery["section"]>[];
   items: (JobLink & {
     publishedAt?: string;
     validThrough?: string;

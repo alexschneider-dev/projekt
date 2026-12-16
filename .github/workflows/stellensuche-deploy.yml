@@ -12,6 +12,11 @@ on:
         required: true
         type: boolean
         default: true
+      run_tests:
+        description: Alle Anwendungstests vor dem Build ausführen
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -35,15 +40,20 @@ jobs:
       skip-production-images: true
 
   tests:
+    if: inputs.run_tests
     permissions:
       contents: read
       packages: read
     uses: ./.github/workflows/stellensuche-tests.yml
     with:
       full: true
-      browser_matrix: false
+      browser_matrix: true
 
   build:
+    if: >-
+      !cancelled() && needs.audit.result == 'success' &&
+      ((inputs.run_tests && needs.tests.result == 'success') ||
+       (!inputs.run_tests && needs.tests.result == 'skipped'))
     needs:
       - audit
       - tests
@@ -64,29 +74,6 @@ jobs:
             echo "Ungültige Version: $VERSION"
             exit 1
           fi
-
-      - name: Node.js einrichten
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/stellensuche/package-lock.json
-
-      - name: Abhängigkeiten installieren
-        run: npm ci
-
-      - name: Adapter für die Dateisuche prüfen
-        run: npm run test:glob
-
-      - name: Prisma Client generieren
-        run: npx prisma generate
-
-      - name: ESLint
-        run: npm run lint
-
-      - name: TypeScript prüfen
-        run: npm run typecheck
-
 
       - name: Buildx einrichten
         uses: docker/setup-buildx-action@v3
@@ -265,7 +252,7 @@ jobs:
           docker push "ghcr.io/alexschneider-dev/projekt-stellensuche-haproxy:$REVISION"
 
   deploy:
-    if: ${{ inputs.deploy }}
+    if: ${{ !cancelled() && inputs.deploy && needs.build.result == 'success' }}
     needs: build
     uses: ./.github/workflows/shared-deploy-service.yml
     with:
@@ -274,7 +261,7 @@ jobs:
     secrets: inherit
 
   deploy-jobs:
-    if: ${{ inputs.deploy }}
+    if: ${{ !cancelled() && inputs.deploy && needs.deploy.result == 'success' }}
     needs: deploy
     uses: ./.github/workflows/shared-deploy-service.yml
     with:

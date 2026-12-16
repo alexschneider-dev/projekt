@@ -25,6 +25,12 @@ manuell importieren, markieren und per CSV mit vorhandenen Listen abgleichen.
 Die Stellenliste bietet Filter, Seiten mit 100 Einträgen und einen Zähler für
 Stellen mit Status `PENDING`.
 
+„Alle Stellen löschen“ entfernt nach Bestätigung sämtliche Stellen des angemeldeten
+Kontos über alle Seiten, Filter und Status hinweg. Suchgruppen, Abrufhistorie und
+Zeitplan bleiben erhalten. Bei einer angeforderten oder laufenden Suche oder einer
+aktiven Verfügbarkeitsprüfung ist das Löschen gesperrt. Spätere Suchen können
+dieselben Stellen erneut als `PENDING` erfassen.
+
 Suchgruppen, Stellen, Stellenstatus und Importstatus gehören direkt zu einem
 Benutzer (`userId`). Andere Benutzer sehen diese Daten nicht. Gleiche URLs sind
 bei verschiedenen Benutzern erlaubt. Die Benutzer-ID stammt ausschließlich aus

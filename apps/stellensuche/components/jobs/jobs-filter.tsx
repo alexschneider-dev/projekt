@@ -11,29 +11,42 @@ import {
 } from "@/lib/jobs/status";
 import {
   jobPeriodSchema,
+  jobSectionSchema,
   jobsQuerySchema,
   jobStatusSchema,
 } from "@/lib/schemas/jobs/jobs.schema";
 
 
+const sectionLabels = {
+  main: "Main · Haupttreffer",
+  regional: "Regional · Außerhalb der Region",
+  semantic: "Semantic · Ähnliche Treffer",
+  unknown: "Unbekannt",
+};
+
 type JobsFilterProps = Pick<
   ReturnType<typeof useJobsSearchParams>,
-  "filters" | "setStatus" | "setScope" | "setDays" | "setSort"
->;
+  "filters" | "setSection" | "setStatus" | "setScope" | "setTerm" | "setDays" | "setSort"
+> & { sections: (keyof typeof sectionLabels)[] };
 
 export function JobsFilter({
   filters,
   setStatus,
   setScope,
+  setTerm,
+  sections,
+  setSection,
   setDays,
   setSort,
 }: JobsFilterProps) {
   const groups = useGroups();
   const scopes = groups.data?.groups.filter(group => group.isScope) ?? [];
+  const terms = groups.data?.groups.filter(group => !group.isScope) ?? [];
+  const unknownTerm = filters.term && !terms.some(term => String(term.id) === filters.term);
   const unknownScope = filters.scope && !scopes.some(scope => String(scope.id) === filters.scope);
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       <LabeledSelect
         label="Status"
         value={filters.status ?? "all"}
@@ -67,6 +80,34 @@ export function JobsFilter({
         ))}
       </LabeledSelect>
       <LabeledSelect
+        label="Kleine Gruppe"
+        value={filters.term ?? ""}
+        disabled={!terms.length && !filters.term}
+        onChange={({ target }) => setTerm(target.value || undefined)}
+      >
+        <option value="">Alle kleinen Gruppen</option>
+        {unknownTerm && <option value={filters.term}>Ausgewählte Gruppe</option>}
+        {terms.map(term => (
+          <option
+            key={term.id}
+            value={term.id}
+          >
+            {term.title}{term.archived ? " (archiviert)" : term.active ? "" : " (inaktiv)"}
+          </option>
+        ))}
+      </LabeledSelect>
+      <LabeledSelect
+        label="Trefferart"
+        value={filters.section ?? ""}
+        disabled={!sections.length && !filters.section}
+        onChange={({ target }) => setSection(target.value ? jobSectionSchema.parse(target.value) : undefined)}
+      >
+        <option value="">Alle Treffer</option>
+        {jobSectionSchema.options.filter(value => sections.includes(value) || filters.section === value).map(value => (
+          <option key={value} value={value}>{sectionLabels[value]}</option>
+        ))}
+      </LabeledSelect>
+      <LabeledSelect
         label="Veröffentlicht"
         value={filters.days ?? ""}
         onChange={({ target }) => setDays(target.value ? jobPeriodSchema.parse(target.value) : undefined)}
@@ -83,7 +124,6 @@ export function JobsFilter({
       </LabeledSelect>
       <LabeledSelect
         label="Sortierung"
-        wrapperClassName="lg:col-span-2"
         value={filters.sort ?? ""}
         onChange={({ target }) => setSort(jobsQuerySchema.shape.sort.parse(target.value || undefined))}
       >

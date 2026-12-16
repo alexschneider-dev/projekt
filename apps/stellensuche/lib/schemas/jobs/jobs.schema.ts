@@ -44,13 +44,29 @@ export const groupToggleSchema = groupStatusSchema.extend({
 export type GroupInput = z.input<typeof jobGroupSchema>;
 export const groupSettingsSchema = z.union([
   groupToggleSchema,
+  z.object({
+    id: groupToggleSchema.shape.id,
+    archived: z.boolean({ error: ERROR_JOBS.INVALID_SEARCH_STATUS.message }),
+  }).strict(),
   z.object({ newestFirst: z.boolean() }).strict(),
+  z.object({ includeSemantic: z.boolean() }).strict(),
 ]);
 export type GroupToggle = z.output<typeof groupSettingsSchema>;
 
+const groupFilter = z.string().regex(/^[1-9]\d{0,9}$/, ERROR_JOBS.INVALID_SEARCH_ID.message)
+  .refine(value => Number(value) <= 2147483647, ERROR_JOBS.INVALID_SEARCH_ID.message).optional();
+
+export const jobSectionSchema = z.enum([
+  "main",
+  "regional",
+  "semantic",
+  "unknown",
+], { error: ERROR_JOBS.INVALID_SECTION.message });
+
 export const jobsQuerySchema = z.object({
-  scope: z.string().regex(/^[1-9]\d{0,9}$/, ERROR_JOBS.INVALID_SEARCH_ID.message)
-    .refine(value => Number(value) <= 2147483647, ERROR_JOBS.INVALID_SEARCH_ID.message).optional(),
+  section: jobSectionSchema.optional(),
+  scope: groupFilter,
+  term: groupFilter,
   sort: z.enum([
     "newest",
     "oldest",
@@ -64,6 +80,10 @@ export const jobsQuerySchema = z.object({
 });
 
 export const combinationResultsQuerySchema = jobsQuerySchema.pick({ page: true }).strict();
+
+export const deleteAllJobsSchema = z.object({
+  confirmDeleteAll: z.literal(true),
+}).strict();
 
 export const updateJobStatusSchema = z.object({
   status: jobStatusSchema,

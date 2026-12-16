@@ -13,18 +13,19 @@ export async function loadSearches(database, userId) {
   });
   // Auch inaktive Gruppen belegen das Kontingent bei einem Rollenwechsel.
   const available = isScope => groups.filter(group => group.isScope === isScope)
-    .slice(0, limits.searches).filter(group => group.active);
+    .slice(0, limits.searches).filter(group => group.active && !group.archived);
   const scopes = available(true);
   const terms = available(false);
   if (!terms.length || !scopes.length) return [];
 
   const settings = await database.jobImportState.findUnique({
     where: { userId },
-    select: { newestFirst: true },
+    select: { newestFirst: true, includeSemantic: true },
   });
 
   return terms.flatMap(term => scopes.map(scope => ({
     scopeId: scope.id,
+    includeSemantic: settings?.includeSemantic ?? false,
     termId: term.id,
     title: `${scope.title} · ${term.title}`,
     requestUrl: combineSearchUrl(scope.template, term.title, settings?.newestFirst),

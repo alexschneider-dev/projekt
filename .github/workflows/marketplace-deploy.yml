@@ -12,6 +12,11 @@ on:
         required: true
         type: boolean
         default: true
+      run_tests:
+        description: Alle Anwendungstests vor dem Build ausführen
+        required: true
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -23,11 +28,16 @@ concurrency:
 
 jobs:
   tests:
+    if: inputs.run_tests
     permissions:
       contents: read
     uses: ./.github/workflows/marketplace-tests.yml
 
   build:
+    if: >-
+      !cancelled() &&
+      ((inputs.run_tests && needs.tests.result == 'success') ||
+       (!inputs.run_tests && needs.tests.result == 'skipped'))
     needs: tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -172,7 +182,7 @@ jobs:
           docker push "ghcr.io/alexschneider-dev/projekt-marketplace-haproxy:$REVISION"
 
   deploy:
-    if: ${{ inputs.deploy }}
+    if: ${{ !cancelled() && inputs.deploy && needs.build.result == 'success' }}
     needs: build
     uses: ./.github/workflows/shared-deploy-service.yml
     with:

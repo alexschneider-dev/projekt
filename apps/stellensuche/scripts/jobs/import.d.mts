@@ -21,7 +21,9 @@ export function saveNewUrls(
     publishedAt?: Date;
     validThrough?: Date;
   }>,
-  scopeId?: number
+  scopeId?: number,
+  termId?: number,
+  sections?: ReadonlyMap<string, string | null>
 ): Promise<number>;
 export function importJobs(
   database: Database,

@@ -95,22 +95,30 @@ function portalDate(value) {
   return date;
 }
 
-function readListingDates(html, urls) {
+function readListingData(html, urls, total) {
+  const sections = new Map();
+  let counters;
   const dates = new Map();
   const state = /window\.__PRELOADED_STATE__\[["']app-unifiedResultlist["']\]\s*=\s*([^]*?)<\/script>/gi;
   for (const match of html.matchAll(state)) {
-    let items;
+    let results;
     try {
-      items = JSON.parse(match[1].trim().replace(/;$/, ""))?.searchResults?.items;
+      results = JSON.parse(match[1].trim().replace(/;$/, ""))?.searchResults;
     } catch {
       continue;
     }
-    if (!Array.isArray(items)) continue;
+    if (!Array.isArray(results?.items)) continue;
+    const { items, meta } = results;
+    counters = meta?.counters;
 
     for (const item of items) {
       if (typeof item?.url !== "string" || !URL.canParse(item.url, "https://www.stepstone.de")) continue;
       const url = normalizeJobUrl(item.url);
       if (!urls.has(url)) continue;
+      // Widersprüchliche Zuordnungen nie als sichere Empfehlung ausfiltern.
+      const section = sections.has(url) && sections.get(url) !== item.section
+        ? null : item.section ?? null;
+      sections.set(url, section);
 
       const publishedAt = portalDate(item.datePosted);
       const validThrough = portalDate(item.validThrough) ?? portalDate(item.publishToDate);
@@ -121,7 +129,15 @@ function readListingDates(html, urls) {
     }
   }
 
-  return dates;
+  const { main, regional, semantic } = counters ?? {};
+  const valid = [main, regional, semantic].every(n => Number.isSafeInteger(n) && n >= 0)
+    && main + regional + semantic <= total;
+  return {
+    dates,
+    sections,
+    counts: valid ? { main, regional, semantic } : null,
+    targetCount: valid && main + regional + semantic === total && semantic > 0 ? main + regional : null,
+  };
 }
 
 export function parseSearchPage(html, expectedPage) {
@@ -146,7 +162,7 @@ export function parseSearchPage(html, expectedPage) {
 
   return {
     urls: [...urls],
-    dates: readListingDates(html, urls),
+    ...readListingData(html, urls, total),
     totalPages,
     total,
   };

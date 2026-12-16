@@ -23,11 +23,12 @@ export const GET = apiHandler(async () => {
   });
   const settings = await prisma.jobImportState.findUnique({
     where: { userId: apiGate.user.id },
-    select: { newestFirst: true },
+    select: { newestFirst: true, includeSemantic: true },
   });
 
   return successResponse({
     newestFirst: settings?.newestFirst ?? true,
+    includeSemantic: settings?.includeSemantic ?? false,
     groups,
     canImportCsv: apiGate.user.role === SUPER_ADMIN,
   });
@@ -52,7 +53,7 @@ export const PATCH = apiHandler(async request => {
   const body = await checkApiRequest(request, groupSettingsSchema);
   if (!body.ok) return body.response;
 
-  if ("newestFirst" in body.data) {
+  if ("newestFirst" in body.data || "includeSemantic" in body.data) {
     const userId = apiGate.user.id;
     await prisma.jobImportState.upsert({
       where: { userId },
@@ -70,8 +71,12 @@ export const PATCH = apiHandler(async request => {
     where: {
       id: body.data.id,
       userId: apiGate.user.id,
+      ...("archived" in body.data ? { isScope: false } : { archived: false }),
     },
-    data: { active: body.data.active },
+    data: "archived" in body.data ? {
+      archived: body.data.archived,
+      active: false,
+    } : { active: body.data.active },
   });
 
   return successResponse(group);

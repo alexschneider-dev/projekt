@@ -4,7 +4,7 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { JOB_LINK_SELECT } from "./select";
-import type { JobsQuery } from "@/lib/schemas/jobs/jobs.schema";
+import { jobSectionSchema, type JobsQuery } from "@/lib/schemas/jobs/jobs.schema";
 import type { JobsPageResult } from "@/lib/types/jobs";
 
 
@@ -18,7 +18,7 @@ export async function listJobs(userId: string, query: JobsQuery): Promise<JobsPa
     sort,
   } = query;
   const now = new Date();
-  const where: Prisma.JobListingWhereInput = {
+  const base: Prisma.JobListingWhereInput = {
     userId,
     ...(query.scope && { scopeIds: { has: Number(query.scope) } }),
     ...(days && {
@@ -30,6 +30,36 @@ export async function listJobs(userId: string, query: JobsQuery): Promise<JobsPa
     ...(status === undefined ? {} : { status }),
   };
 
+  const combination = {
+    userId,
+    ...(query.term && { termId: Number(query.term) }),
+    ...(query.scope && { scopeId: Number(query.scope) }),
+  };
+
+  function withSection(section?: JobsQuery["section"]): Prisma.JobListingWhereInput {
+    if (!section && !query.term) return base;
+    // Ohne Suchbegriff bleiben auch Altstellen ohne passende Zuordnung auffindbar.
+    if (section === "unknown" && !query.term) {
+      return {
+        ...base,
+        OR: [
+          { matches: { none: combination } },
+          { matches: { some: { ...combination, section: null } } },
+        ],
+      };
+    }
+    return {
+      ...base,
+      matches: {
+        some: {
+          ...combination,
+          ...(section && { section: section === "unknown" ? null : section }),
+        },
+      },
+    };
+  }
+
+  const where = withSection(query.section);
   const orderBy: Prisma.JobListingOrderByWithRelationInput[] = [
     { createdAt: "desc" },
     { id: "desc" },
@@ -45,6 +75,14 @@ export async function listJobs(userId: string, query: JobsQuery): Promise<JobsPa
 
   return prisma.$transaction(async (database) => {
     const total = await database.jobListing.count({ where });
+    const sections: JobsPageResult["sections"] = [];
+    for (const section of jobSectionSchema.options) {
+      const available = section === query.section ? total > 0 : await database.jobListing.findFirst({
+        where: withSection(section),
+        select: { id: true },
+      });
+      if (available) sections.push(section);
+    }
     const pendingTotal = await database.jobListing.count({
       where: {
         userId,
@@ -66,6 +104,7 @@ export async function listJobs(userId: string, query: JobsQuery): Promise<JobsPa
     });
 
     return {
+      sections,
       items: items.map(({
         publishedAt,
         validThrough,

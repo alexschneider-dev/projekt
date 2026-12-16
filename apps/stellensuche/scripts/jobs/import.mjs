@@ -4,6 +4,7 @@ import {
   JOB_STOPPED_CODE,
 } from "./errors/index.mjs";
 import { jobErrorLog } from "./errors/log.mjs";
+import { LOCK_ID } from "./recovery.mjs";
 import { loadSearches } from "./searches.mjs";
 import { createImportControl } from "./control.mjs";
 import {
@@ -24,7 +25,7 @@ export const HTTP_STATUS = {
   TOO_MANY_REQUESTS: 429,
   INTERNAL_SERVER_ERROR: 500,
 };
-export const LOCK_ID = 74195621;
+export { LOCK_ID };
 
 export function retryDelay(value, attempt, now = Date.now()) {
   if (value !== null) {
@@ -110,7 +111,15 @@ async function completeListingDates(database, userId, row, incoming) {
   });
 }
 
-export async function saveNewUrls(database, urls, userId, dates = new Map(), scopeId) {
+export async function saveNewUrls(
+  database,
+  urls,
+  userId,
+  dates = new Map(),
+  scopeId,
+  termId,
+  sections = new Map()
+) {
   if (!userId) throw new Error(JOB_ERRORS.user);
   if (urls.length === 0) return 0;
 
@@ -122,6 +131,7 @@ export async function saveNewUrls(database, urls, userId, dates = new Map(), sco
 
   return withUserLock(database, userId, async (transaction, limits) => {
     const select = {
+      id: true,
       url: true,
       publishedAt: true,
       validThrough: true,
@@ -169,9 +179,8 @@ export async function saveNewUrls(database, urls, userId, dates = new Map(), sco
     const count = Number.isFinite(limits.jobs) ? await transaction.jobListing.count({ where: { userId } }) : 0;
     const available = Math.max(0, limits.jobs - count);
     const fresh = [...listings.values()].filter(url => !known.has(listingKey(url))).slice(0, available);
-    if (fresh.length === 0) return 0;
-
-    const result = await transaction.jobListing.createMany({
+    const created = fresh.length ? await transaction.jobListing.createManyAndReturn({
+      select: { id: true, url: true },
       data: fresh.map(url => ({
         userId,
         url,
@@ -179,13 +188,53 @@ export async function saveNewUrls(database, urls, userId, dates = new Map(), sco
         ...(scopeId && { scopeIds: [scopeId] }),
       })),
       skipDuplicates: true,
-    });
-    return result.count;
+    }) : [];
+
+    if (scopeId && termId) {
+      const matches = [
+        ...existing,
+        ...created,
+      ];
+      if (matches.length) {
+        const data = matches.map(({ id, url }) => {
+          const section = sections.get(listings.get(listingKey(url)));
+          return {
+            userId,
+            listingId: id,
+            scopeId,
+            termId,
+            section: ["main", "regional", "semantic"].includes(section) ? section : null,
+          };
+        });
+        await transaction.jobListingMatch.createMany({ data, skipDuplicates: true });
+
+        // Beim Wiederfund nur diese Kombination aktualisieren. Unklare Angaben
+        // überschreiben keine bereits bekannte Trefferart.
+        const existingMatches = data.slice(0, existing.length).filter(row => row.section);
+        for (const [section, rows] of Object.entries(Object.groupBy(existingMatches, row => row.section))) {
+          await transaction.jobListingMatch.updateMany({
+            where: {
+              userId,
+              scopeId,
+              termId,
+              listingId: { in: rows.map(row => row.listingId) },
+              OR: [{ section: null }, { section: { not: section } }],
+            },
+            data: { section },
+          });
+        }
+      }
+    }
+
+    return created.length;
   });
 }
 
-async function saveSearchProgress(database, search, userId, progress) {
+async function saveSearchProgress(database, search, userId, counts, progress) {
   const data = {
+    lastMainCount: counts?.main ?? null,
+    lastRegionalCount: counts?.regional ?? null,
+    lastSemanticCount: counts?.semantic ?? null,
     ...progress,
     lastFetchedAt: new Date(),
   };
@@ -264,6 +313,10 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
       let total = null;
       let scannedPages = 0;
       const seen = new Set();
+      const scanned = new Map();
+      let counts = null;
+      let targetCount = null;
+      let filteredComplete = false;
       let lastRequestUrl = null;
       for (let page = 1; page <= (totalPages ?? 1); page += 1) {
         const url = new URL(search.requestUrl);
@@ -286,9 +339,12 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
           if (page === 1) {
             totalPages = Math.max(1, result.totalPages);
             total = result.total;
+            // Die Zähler beziehen sich wie die Gesamtzahl auf die ganze Suche.
+            counts = result.counts;
+            if (!search.includeSemantic) targetCount = result.targetCount;
           }
           if (totalPages > 1000) throw new SearchPageError(JOB_ERRORS.metadata);
-          if (result.urls.length > 0 && result.urls.every((entry) => seen.has(entry))) {
+          if (result.urls.length > 0 && result.urls.every((entry) => scanned.has(entry))) {
             throw new SearchPageError(JOB_ERRORS.pagination);
           }
         } catch (error) {
@@ -298,7 +354,7 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
           const phase = context.phase;
 
           context.phase = "Teilstand speichern";
-          await saveSearchProgress(database, search, userId, {
+          await saveSearchProgress(database, search, userId, counts, {
             lastRequestUrl,
             lastResultCount: total,
             lastTotalPages: totalPages,
@@ -322,21 +378,49 @@ export async function importJobs(database, lockClient, loadPage = fetchPage, use
           continue searchesLoop;
         }
 
+        // Die Seitenprüfung zählt alle Links, die Speicherung nur ausgewählte Treffer.
+        const selected = result.urls.filter(url => {
+          const section = result.sections.get(url);
+          scanned.set(url, scanned.has(url) && scanned.get(url) !== section ? null : section);
+          if (!["main", "regional", "semantic"].includes(section)) targetCount = null;
+          return search.includeSemantic || section !== "semantic";
+        });
+        if (result.targetCount !== targetCount || result.total !== total) targetCount = null;
+
         context.phase = "Stellen speichern";
-        inserted += await saveNewUrls(database, result.urls, userId, result.dates, search.scopeId);
-        result.urls.forEach((entry) => seen.add(entry));
+        inserted += await saveNewUrls(
+          database,
+          selected,
+          userId,
+          result.dates,
+          search.scopeId,
+          search.termId,
+          result.sections
+        );
+        selected.forEach((entry) => seen.add(entry));
         scannedPages += 1;
+        if (targetCount !== null && seen.size === targetCount) {
+          filteredComplete = true;
+          break;
+        }
         if (await remainingJobCapacity(database, userId) === 0) break;
       }
 
+      // Fehlende Portalzähler nur aus einer vollständig vorliegenden Trefferliste ableiten.
+      if (!counts && scannedPages === totalPages && scanned.size === total) {
+        counts = { main: 0, regional: 0, semantic: 0 };
+        for (const section of scanned.values()) {
+          if (Object.hasOwn(counts, section)) counts[section] += 1;
+        }
+      }
       context.phase = "Abrufstand speichern";
-      await saveSearchProgress(database, search, userId, {
+      await saveSearchProgress(database, search, userId, counts, {
         lastRequestUrl,
         lastResultCount: total,
         lastTotalPages: totalPages,
         lastScannedPages: scannedPages,
         lastScannedCount: seen.size,
-        lastScanComplete: scannedPages === totalPages,
+        lastScanComplete: filteredComplete || scannedPages === totalPages,
       });
       console.log(JSON.stringify({
         message: "Suchgruppe abgeschlossen.",

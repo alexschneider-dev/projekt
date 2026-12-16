@@ -46,7 +46,9 @@ export function JobImportControl() {
             : state?.requested
               ? "Angefordert – der Importdienst übernimmt den Auftrag, sobald er bereit ist."
               : state?.stopped
-                ? `Suche gestoppt. ${state.inserted} neue Stellen wurden bis dahin gespeichert.`
+                ? state.succeeded === null
+                  ? "Suche gestoppt. Bereits gespeicherte Stellen bleiben erhalten."
+                  : `Suche gestoppt. ${state.inserted} neue Stellen wurden bis dahin gespeichert.`
                 : state?.finishedAt && state.succeeded
                   ? `Letzter Durchlauf abgeschlossen: ${state.inserted} neue Stellen.`
                   : "Hier kannst du unabhängig von deiner täglichen Suchzeit einen Durchlauf anfordern."}

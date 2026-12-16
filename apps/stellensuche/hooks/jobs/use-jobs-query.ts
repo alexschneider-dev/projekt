@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchJson } from "@/lib/http/fetch-json";
 import { ROUTES } from "@/lib/constants/routes";
+import type { deleteAllJobs } from "@/lib/jobs/delete-all";
 import { useAppMutation } from "@/lib/query/use-app-mutation";
 import type {
   JobsQuery,
@@ -36,6 +37,16 @@ export function useUpdateJobStatus() {
     mutationFn: (body) => fetchJson(ROUTES.jobsApi, {
       method: "PATCH",
       body,
+    }),
+    invalidateKeys: [["jobs"]],
+  });
+}
+
+export function useDeleteAllJobs() {
+  return useAppMutation<Awaited<ReturnType<typeof deleteAllJobs>>, void>({
+    mutationFn: () => fetchJson(ROUTES.jobsApi, {
+      method: "DELETE",
+      body: { confirmDeleteAll: true },
     }),
     invalidateKeys: [["jobs"]],
   });

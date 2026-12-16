@@ -22,6 +22,8 @@ export function useJobsSearchParams() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const parsed = jobsQuerySchema.safeParse({
+    section: searchParams.get("section") ?? undefined,
+    term: searchParams.get("term") ?? undefined,
     scope: searchParams.get("scope") ?? undefined,
     sort: searchParams.get("sort") ?? undefined,
     days: searchParams.get("days") ?? undefined,
@@ -50,6 +52,8 @@ export function useJobsSearchParams() {
     filters,
     setPage,
     setStatus: (status?: JobStatus) => change({ status }),
+    setSection: (section?: JobsQuery["section"]) => change({ section }),
+    setTerm: (term?: string) => change({ term }),
     setScope: (scope?: string) => change({ scope }),
     setDays: (days?: JobsQuery["days"]) => change({ days }),
     setSort: (sort?: JobsQuery["sort"]) => change({ sort }),

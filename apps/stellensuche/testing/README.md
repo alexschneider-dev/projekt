@@ -142,13 +142,14 @@ Der Workflow `Stellensuche – Tests` führt bei Pull Requests und Pushes auf `m
 ESLint, TypeScript, Unit- und Regressionstests sowie den Sicherheits-Audit aus.
 Es werden dabei keine Browser installiert und keine Docker-Testdatenbanken gestartet.
 
-Vor einem Anwendungsbuild ruft der Bereitstellungsworkflow dieselbe Testsuite
-mit `full: true` auf. Nach den schnellen Prüfungen folgen Testabdeckung,
-Schema-Isolation, Datenbanktests, zentrale Chromium-/Mobilabläufe mit Testbuild
-und visuelle Vergleiche. Fehler blockieren den Image-Build und die Bereitstellung.
-Die vollständige Browsermatrix mit Firefox und WebKit ist dabei ausgeschaltet.
+Beim manuellen Build von Stellensuche und Marketplace ist `run_tests` standardmäßig
+aktiviert. Damit läuft die gesamte jeweilige Testsuite vor dem Image-Build.
+Bei der Stellensuche umfasst sie auch Firefox und WebKit. Fehlgeschlagene Tests
+blockieren die Veröffentlichung. Mit `run_tests: false` entfällt die Anwendungstestsuite.
+Build und Image-Sicherheitsprüfungen bleiben aktiv. Die Option `deploy` steuert
+unabhängig davon, ob die veröffentlichten Images auf Produktion ausgerollt werden.
 
-Beim manuellen Start sind `full` und `browser_matrix` standardmäßig aktiviert.
+Beim manuellen Start des separaten Testworkflows sind `full` und `browser_matrix` standardmäßig aktiviert.
 Beide Optionen können unabhängig abgewählt werden. Die Browsermatrix bleibt
 somit für gezielte Prüfungen und größere Releases verfügbar. Eine automatische
 Auswahl nach geänderten Dateipfaden ist derzeit nicht eingerichtet.

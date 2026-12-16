@@ -17,7 +17,7 @@ SELECT ARRAY(
   SELECT tablename::text FROM pg_tables
   WHERE schemaname = 'public' AND tablename IN (
     'User', 'LoginAttempt', 'PendingRegistration', 'JobListing', 'JobImportState',
-    'JobSearch', 'JobAvailability', 'JobGroup', 'JobCombinationResult', '_prisma_migrations'
+    'JobSearch', 'JobAvailability', 'JobGroup', 'JobCombinationResult', 'JobListingMatch', '_prisma_migrations'
   )
 ) AS app_tables
 \gset
@@ -38,6 +38,8 @@ SELECT '_prisma_migrations' = ANY(:'app_tables'::text[]) AS has_legacy
       EXISTS (SELECT FROM applied WHERE migration_name = '20261215150000_search_groups')
     AND ('JobCombinationResult' = ANY(:'app_tables'::text[])) =
       EXISTS (SELECT FROM applied WHERE migration_name = '20261215160000_combined_search_results')
+    AND ('JobListingMatch' = ANY(:'app_tables'::text[])) =
+      EXISTS (SELECT FROM applied WHERE migration_name = '20261216140000_listing_matches')
     AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relnamespace = to_regnamespace('stellensuche'))
     AND NOT EXISTS (SELECT 1 FROM pg_type WHERE typnamespace = to_regnamespace('stellensuche'))
     AND NOT EXISTS (SELECT 1 FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL)

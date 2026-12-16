@@ -127,8 +127,11 @@ export function JobGroups() {
     groups,
     canImportCsv,
     newestFirst,
+    includeSemantic = false,
   } = query.data;
-  const active = groups.filter(group => group.active);
+  const visible = groups.filter(group => !group.archived);
+  const archived = groups.filter(group => group.archived);
+  const active = visible.filter(group => group.active);
   const scopes = active.filter(group => group.isScope).length;
   const terms = active.length - scopes;
   const combinations = scopes * terms;
@@ -144,7 +147,7 @@ export function JobGroups() {
       {!canImportCsv && (
         <Text variant="meta">
           Dein Konto erlaubt eine große Gruppe, eine kleine Gruppe und insgesamt 100 Stellen.
-          Auch inaktive Gruppen und Stellen mit jedem Status zählen mit.
+          Auch inaktive und archivierte Gruppen und Stellen mit jedem Status zählen mit.
         </Text>
       )}
       <div className="flex flex-wrap items-center gap-4">
@@ -160,6 +163,14 @@ export function JobGroups() {
         >
           Neueste zuerst · {newestFirst ? "Ein" : "Aus"}
         </Button>
+        <Button
+          variant="outline"
+          aria-pressed={includeSemantic}
+          disabled={settings.isPending}
+          onClick={() => settings.mutate({ includeSemantic: !includeSemantic })}
+        >
+          Semantische Treffer importieren · {includeSemantic ? "Ein" : "Aus"}
+        </Button>
       </div>
       {settings.isError && <FieldError>{ERROR_JOBS.SAVE_FAILED.message}</FieldError>}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -174,12 +185,17 @@ export function JobGroups() {
             <h3>{scope ? "Große Gruppen · Suchbereiche" : "Kleine Gruppen · Suchbegriffe"}</h3>
             {(canImportCsv || !groups.some(group => group.isScope === scope)) && <GroupForm scope={scope} />}
             {!scope && canImportCsv && <GroupCsvUpload />}
-            {groups.filter(group => group.isScope === scope).map(group => (
+            {visible.filter(group => group.isScope === scope).map(group => (
               <div
                 key={group.id}
-                className="flex items-center justify-between gap-2 border-t pt-2"
+                className="flex flex-wrap items-center gap-2 border-t pt-2"
               >
-                <span className="wrap-anywhere">{group.title}</span>
+                <span
+                  id={`group-${group.id}`}
+                  className="grow wrap-anywhere"
+                >
+                  {group.title}
+                </span>
                 <Button
                   variant="outline"
                   aria-label={group.title}
@@ -192,8 +208,50 @@ export function JobGroups() {
                 >
                   {group.active ? "Aktiv" : "Inaktiv"}
                 </Button>
+                {!scope && (
+                  <Button
+                    variant="outline"
+                    aria-describedby={`group-${group.id}`}
+                    disabled={settings.isPending}
+                    onClick={() => settings.mutate({
+                      id: group.id,
+                      archived: true,
+                    })}
+                  >
+                    Archivieren
+                  </Button>
+                )}
               </div>
             ))}
+            {!scope && archived.length > 0 && (
+              <details className="space-y-3 border-t pt-2">
+                <summary className="cursor-pointer py-2 font-medium">
+                  Archivierte Gruppen ({archived.length})
+                </summary>
+                <Text variant="meta">
+                  Bisherige Treffer bleiben filterbar. Wiederhergestellte Gruppen sind zunächst inaktiv.
+                </Text>
+                {archived.map(group => (
+                  <div
+                    key={group.id}
+                    className="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span className="wrap-anywhere">{group.title}</span>
+                    <Button
+                      variant="outline"
+                      aria-label={`Wiederherstellen · ${group.title}`}
+                      disabled={settings.isPending}
+                      onClick={() => settings.mutate({
+                        id: group.id,
+                        archived: false,
+                      })}
+                    >
+                      Wiederherstellen
+                    </Button>
+                  </div>
+                ))}
+              </details>
+            )}
           </div>
         ))}
       </div>
