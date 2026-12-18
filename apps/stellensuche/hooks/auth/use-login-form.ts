@@ -1,11 +1,13 @@
 "use client";
 
 import { withBasePath } from "@/lib/constants/base-path";
-
 import { ROUTES } from "@/lib/constants/routes";
 import { ERROR_AUTH } from "@/lib/http/errors/auth";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signIn } from "next-auth/react";
+import {
+  signIn,
+  useSession,
+} from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import {
@@ -17,6 +19,7 @@ import {
 
 export function useLoginForm() {
   const router = useRouter();
+  const { status } = useSession();
   const form = useForm<LoginFormInput, unknown, LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -54,6 +57,7 @@ export function useLoginForm() {
 
   return {
     form,
+    ready: form.formState.isReady && status !== "loading",
     busy: form.formState.isSubmitting,
     submit,
   };

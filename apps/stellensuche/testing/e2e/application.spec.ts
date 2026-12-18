@@ -36,6 +36,7 @@ test("Homepage und Login sind öffentlich und per Tastatur bedienbar", async ({
   await expect(page.getByRole("link", { name: "Anmelden" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(ROUTES.login);
+  await expect(page.getByLabel("E-Mail")).toBeEnabled();
   await page.getByLabel("E-Mail").focus();
   await page.keyboard.press(tabKey);
   await expect(page.getByLabel("Passwort")).toBeFocused();

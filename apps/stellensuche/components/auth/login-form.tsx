@@ -20,16 +20,18 @@ import { useLoginForm } from "@/hooks/auth/use-login-form";
 export function LoginForm() {
   const {
     form,
+    ready,
     busy,
     submit,
   } = useLoginForm();
+  const disabled = !ready || busy;
   const serverError = form.formState.errors.root?.server?.message;
 
   return (
     <Form {...form}>
       <form
         onSubmit={submit}
-        aria-busy={busy}
+        aria-busy={disabled}
         noValidate
       >
         <FieldGroup>
@@ -46,7 +48,7 @@ export function LoginForm() {
                     autoComplete="username"
                     required
                     maxLength={254}
-                    disabled={busy}
+                    disabled={disabled}
                   />
                 </FormControl>
                 <FormMessage />
@@ -66,7 +68,7 @@ export function LoginForm() {
                     autoComplete="current-password"
                     required
                     maxLength={128}
-                    disabled={busy}
+                    disabled={disabled}
                   />
                 </FormControl>
                 <FormMessage />
@@ -80,7 +82,7 @@ export function LoginForm() {
           )}
           <Button
             type="submit"
-            disabled={busy}
+            disabled={disabled}
             fullWidth
           >
             {busy ? "Anmeldung läuft …" : "Anmelden"}
