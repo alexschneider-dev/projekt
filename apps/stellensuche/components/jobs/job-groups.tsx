@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { CombinationResultsTable } from "./combination-results-table";
 import { GroupCsvUpload } from "./job-csv-upload";
+import { Disclosure } from "@/components/ui/disclosure";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { Input } from "@/components/ui/input";
@@ -173,86 +174,87 @@ export function JobGroups() {
         </Button>
       </div>
       {settings.isError && <FieldError>{ERROR_JOBS.SAVE_FAILED.message}</FieldError>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         {[
           true,
           false,
         ].map(scope => (
-          <div
-            className="min-w-0 space-y-4 rounded-lg border p-4"
+          <Disclosure
             key={String(scope)}
+            title={scope ? "Große Gruppen · Suchbereiche" : "Kleine Gruppen · Suchbegriffe"}
           >
-            <h3>{scope ? "Große Gruppen · Suchbereiche" : "Kleine Gruppen · Suchbegriffe"}</h3>
-            {(canImportCsv || !groups.some(group => group.isScope === scope)) && <GroupForm scope={scope} />}
-            {!scope && canImportCsv && <GroupCsvUpload />}
-            {visible.filter(group => group.isScope === scope).map(group => (
-              <div
-                key={group.id}
-                className="flex flex-wrap items-center gap-2 border-t pt-2"
-              >
-                <span
-                  id={`group-${group.id}`}
-                  className="grow wrap-anywhere"
+            <div className="space-y-4">
+              {(canImportCsv || !groups.some(group => group.isScope === scope)) && <GroupForm scope={scope} />}
+              {!scope && canImportCsv && <GroupCsvUpload />}
+              {visible.filter(group => group.isScope === scope).map(group => (
+                <div
+                  key={group.id}
+                  className="flex flex-wrap items-center gap-2 border-t pt-2"
                 >
-                  {group.title}
-                </span>
-                <Button
-                  variant="outline"
-                  aria-label={group.title}
-                  aria-pressed={group.active}
-                  disabled={settings.isPending}
-                  onClick={() => settings.mutate({
-                    id: group.id,
-                    active: !group.active,
-                  })}
-                >
-                  {group.active ? "Aktiv" : "Inaktiv"}
-                </Button>
-                {!scope && (
+                  <span
+                    id={`group-${group.id}`}
+                    className="grow wrap-anywhere"
+                  >
+                    {group.title}
+                  </span>
                   <Button
                     variant="outline"
-                    aria-describedby={`group-${group.id}`}
+                    aria-label={group.title}
+                    aria-pressed={group.active}
                     disabled={settings.isPending}
                     onClick={() => settings.mutate({
                       id: group.id,
-                      archived: true,
+                      active: !group.active,
                     })}
                   >
-                    Archivieren
+                    {group.active ? "Aktiv" : "Inaktiv"}
                   </Button>
-                )}
-              </div>
-            ))}
-            {!scope && archived.length > 0 && (
-              <details className="space-y-3 border-t pt-2">
-                <summary className="cursor-pointer py-2 font-medium">
-                  Archivierte Gruppen ({archived.length})
-                </summary>
-                <Text variant="meta">
-                  Bisherige Treffer bleiben filterbar. Wiederhergestellte Gruppen sind zunächst inaktiv.
-                </Text>
-                {archived.map(group => (
-                  <div
-                    key={group.id}
-                    className="flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <span className="wrap-anywhere">{group.title}</span>
+                  {!scope && (
                     <Button
                       variant="outline"
-                      aria-label={`Wiederherstellen · ${group.title}`}
+                      aria-describedby={`group-${group.id}`}
                       disabled={settings.isPending}
                       onClick={() => settings.mutate({
                         id: group.id,
-                        archived: false,
+                        archived: true,
                       })}
                     >
-                      Wiederherstellen
+                      Archivieren
                     </Button>
-                  </div>
-                ))}
-              </details>
-            )}
-          </div>
+                  )}
+                </div>
+              ))}
+              {!scope && archived.length > 0 && (
+                <details className="space-y-3 border-t pt-2">
+                  <summary className="cursor-pointer py-2 font-medium">
+                    Archivierte Gruppen ({archived.length})
+                  </summary>
+                  <Text variant="meta">
+                    Bisherige Treffer bleiben filterbar. Wiederhergestellte Gruppen sind zunächst inaktiv.
+                  </Text>
+                  {archived.map(group => (
+                    <div
+                      key={group.id}
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span className="wrap-anywhere">{group.title}</span>
+                      <Button
+                        variant="outline"
+                        aria-label={`Wiederherstellen · ${group.title}`}
+                        disabled={settings.isPending}
+                        onClick={() => settings.mutate({
+                          id: group.id,
+                          archived: false,
+                        })}
+                      >
+                        Wiederherstellen
+                      </Button>
+                    </div>
+                  ))}
+                </details>
+              )}
+            </div>
+          </Disclosure>
         ))}
       </div>
       <h3>Letzte Abrufe</h3>

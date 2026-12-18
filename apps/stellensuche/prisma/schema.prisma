@@ -49,6 +49,7 @@ model LoginAttempt {
 enum JobStatus {
   PENDING
   BEWORBEN
+  PASSEND
   NICHT_PASSEND
   AUSGELAUFEN
 }
