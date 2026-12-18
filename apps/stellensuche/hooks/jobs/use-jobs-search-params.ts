@@ -1,7 +1,10 @@
 "use client";
 
 import type { JobStatus } from "@prisma/client";
-
+import {
+  startTransition,
+  useOptimistic,
+} from "react";
 import {
   usePathname,
   useRouter,
@@ -30,7 +33,12 @@ export function useJobsSearchParams() {
     page: searchParams.get("page") ?? undefined,
     status: searchParams.get("status") ?? undefined,
   });
-  const filters: JobsQuery = parsed.success ? parsed.data : { page: 1 };
+  const current: JobsQuery = parsed.success ? parsed.data : { page: 1 };
+  // Schnelle Folgeänderungen müssen auch noch ausstehende Filterwechsel berücksichtigen.
+  const [
+    filters,
+    setFilters,
+  ] = useOptimistic(current);
 
   function setPage(nextPage: number, replace = false) {
     const query = createJobsQueryString(searchParams.toString(), nextPage, filters.status, filters);
@@ -43,9 +51,14 @@ export function useJobsSearchParams() {
     const next = {
       ...filters,
       ...values,
+      page: 1,
     };
     const query = createJobsQueryString(searchParams.toString(), 1, next.status, next);
-    router.push(createQueryHref(pathname, query), { scroll: false });
+
+    startTransition(() => {
+      setFilters(next);
+      router.push(createQueryHref(pathname, query), { scroll: false });
+    });
   }
 
   return {
