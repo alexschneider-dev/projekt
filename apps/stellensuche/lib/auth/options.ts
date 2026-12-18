@@ -11,15 +11,20 @@ import {
 } from "./password.mjs";
 
 
+// Der isolierte Playwright-Server läuft auch beim Produktionsbuild lokal über HTTP.
+const localTest = process.env.NEXT_TEST_BUILD === "true"
+  && process.env.NEXTAUTH_URL === `http://127.0.0.1:3100${withBasePath("/api/auth")}`;
+const secureCookies = process.env.NODE_ENV === "production" && !localTest;
+
 export const authOptions: NextAuthOptions = {
   cookies: {
     sessionToken: {
-      name: process.env.NODE_ENV === "production" ? "__Secure-stellensuche.session-token" : "stellensuche.session-token",
+      name: secureCookies ? "__Secure-stellensuche.session-token" : "stellensuche.session-token",
       options: {
         httpOnly: true,
         sameSite: "lax",
         path: "/",
-        secure: process.env.NODE_ENV === "production",
+        secure: secureCookies,
       },
     },
     csrfToken: {
@@ -28,7 +33,7 @@ export const authOptions: NextAuthOptions = {
         httpOnly: true,
         sameSite: "lax",
         path: withBasePath("/"),
-        secure: process.env.NODE_ENV === "production",
+        secure: secureCookies,
       },
     },
     callbackUrl: {
@@ -36,7 +41,7 @@ export const authOptions: NextAuthOptions = {
       options: {
         sameSite: "lax",
         path: withBasePath("/"),
-        secure: process.env.NODE_ENV === "production",
+        secure: secureCookies,
       },
     },
   },

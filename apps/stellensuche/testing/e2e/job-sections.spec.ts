@@ -55,6 +55,12 @@ test("Trefferart bleibt an Bereich und Suchbegriff gebunden", async ({
   await expect(links.first()).toHaveAttribute("href", link(101));
   await sections.selectOption("regional");
   await expect(links.first()).toHaveAttribute("href", link(100));
+  await expect(page).toHaveURL(({ searchParams }) =>
+    searchParams.get("scope") === String(ulm.id)
+    && searchParams.get("term") === String(java.id)
+    && searchParams.get("section") === "regional"
+  );
+
   await page.reload();
   await expect(sections).toHaveValue("regional");
   await expect(links.first()).toHaveAttribute("href", link(100));
