@@ -9,6 +9,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import userEvent from "@testing-library/user-event";
 import { LoginForm } from "@/components/auth/login-form";
 import { ROUTES } from "@/lib/constants/routes";
@@ -18,11 +19,15 @@ import { ERROR_VALIDATION } from "@/lib/http/errors/validation.mjs";
 
 const mocks = vi.hoisted(() => ({
   signIn: vi.fn(),
+  useSession: vi.fn(),
   replace: vi.fn(),
   refresh: vi.fn(),
 }));
 
-vi.mock("next-auth/react", () => ({ signIn: mocks.signIn }));
+vi.mock("next-auth/react", () => ({
+  signIn: mocks.signIn,
+  useSession: mocks.useSession,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     replace: mocks.replace,
@@ -32,6 +37,7 @@ vi.mock("next/navigation", () => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.useSession.mockReturnValue({ status: "unauthenticated" });
 });
 
 async function fillForm() {
@@ -43,6 +49,27 @@ async function fillForm() {
 
   return user;
 }
+
+it("sperrt die Anmeldung bereits im serverseitigen HTML bis zur Initialisierung", () => {
+  const html = renderToString(<LoginForm />);
+  const document = new DOMParser().parseFromString(html, "text/html");
+
+  expect(document.querySelectorAll("input:disabled")).toHaveLength(2);
+  expect(document.querySelector("button[type=submit]:disabled")).not.toBeNull();
+});
+
+it("wartet mit der Anmeldung auf die erste Sitzungsabfrage", () => {
+  mocks.useSession.mockReturnValue({ status: "loading" });
+  const { rerender } = render(<LoginForm />);
+
+  expect(screen.getByLabelText("E-Mail")).toBeDisabled();
+  expect(screen.getByLabelText("Passwort")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Anmelden" })).toBeDisabled();
+
+  mocks.useSession.mockReturnValue({ status: "unauthenticated" });
+  rerender(<LoginForm />);
+  expect(screen.getByRole("button", { name: "Anmelden" })).toBeEnabled();
+});
 
 it("verknüpft Feldfehler barrierefrei und sendet ungültige Eingaben nicht", async () => {
   const user = userEvent.setup();
