@@ -1,6 +1,7 @@
 FROM node:22-alpine3.24 AS dependencies
 WORKDIR /app
 RUN apk upgrade --no-cache \
+  && apk add --no-cache 'busybox>=1.37.0-r34' 'busybox-binsh>=1.37.0-r34' 'ssl_client>=1.37.0-r34' \
   && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
   && apk add --no-cache openssl
 COPY --from=shared / /shared
@@ -21,6 +22,7 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
   /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg /root/.npm
 WORKDIR /app
 RUN apk upgrade --no-cache \
+  && apk add --no-cache 'busybox>=1.37.0-r34' 'busybox-binsh>=1.37.0-r34' 'ssl_client>=1.37.0-r34' \
   && apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
   && apk add --no-cache openssl
 ENV NODE_ENV=production
