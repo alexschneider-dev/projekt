@@ -45,6 +45,7 @@ test("Stellenstatus ist PENDING als Standard und lässt sich setzen und filtern"
   expect((await request.get(`${ROUTES.jobsApi}?status=invalid`)).status()).toBe(400);
   for (const status of [
     "BEWORBEN",
+    "PASSEND",
     "NICHT_PASSEND",
     "AUSGELAUFEN",
     "PENDING",

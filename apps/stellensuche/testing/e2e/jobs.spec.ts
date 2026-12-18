@@ -115,6 +115,14 @@ test("Reguläre Konten können genau eine Kombination anlegen", async ({
   const account = await createAccount();
   await login(page.request, account.email);
   await page.goto(ROUTES.jobSearches);
+  const scopeName = page.getByLabel("Name des Suchbereichs");
+  const terms = page.getByLabel("Suchbegriffe", { exact: true });
+  await expect(page.getByText("Letzte Abrufe", { exact: true })).toBeVisible();
+  await expect(scopeName).toBeHidden();
+  await expect(terms).toBeHidden();
+  await page.getByText("Große Gruppen · Suchbereiche", { exact: true }).click();
+  await expect(scopeName).toBeVisible();
+  await expect(terms).toBeHidden();
   const template = page.getByLabel("StepStone-URL mit den gewünschten Filtern");
   const addScope = page.getByRole("button", { name: "Große Gruppe hinzufügen" });
   await page.getByLabel("Name des Suchbereichs").fill("Ulm");
@@ -125,6 +133,7 @@ test("Reguläre Konten können genau eine Kombination anlegen", async ({
   await addScope.click();
   await expect(addScope).toHaveCount(0);
 
+  await page.getByText("Kleine Gruppen · Suchbegriffe", { exact: true }).click();
   await page.getByLabel("Suchbegriffe", { exact: true }).fill("Java");
   const addTerm = page.getByRole("button", { name: "Kleine Gruppe hinzufügen" });
   await addTerm.click();
@@ -133,6 +142,7 @@ test("Reguläre Konten können genau eine Kombination anlegen", async ({
   await page.getByRole("button", { name: "Java" }).click();
   await expect(page.getByText(/= 0 Kombinationen/)).toBeVisible();
   await page.reload();
+  await page.getByText("Kleine Gruppen · Suchbegriffe", { exact: true }).click();
   await expect(page.getByRole("button", { name: "Java" })).toHaveAttribute("aria-pressed", "false");
   await expect(addTerm).toHaveCount(0);
   await expect(page.getByText("Kleine Gruppen aus CSV")).toHaveCount(0);
@@ -214,6 +224,7 @@ test("API-Fehler erscheinen als schließbare Benachrichtigung", async ({
   });
 
   await page.goto(ROUTES.jobSearches);
+  await page.getByText("Große Gruppen · Suchbereiche", { exact: true }).click();
   const input = page.getByLabel("StepStone-URL mit den gewünschten Filtern");
   const submit = page.getByRole("button", { name: "Große Gruppe hinzufügen" });
   await page.getByLabel("Name des Suchbereichs").fill("Testsuche");
@@ -431,11 +442,13 @@ test("Kombinierte Gruppen aktivieren, Sortierung speichern und nach Bereich filt
   const account = await createAccount({ role: SUPER_ADMIN });
   await login(page.request, account.email);
   await page.goto(ROUTES.jobSearches);
+  await page.getByText("Große Gruppen · Suchbereiche", { exact: true }).click();
   await page.getByLabel("Name des Suchbereichs").fill("Ulm");
   await page.getByLabel("StepStone-URL mit den gewünschten Filtern").fill("https://www.stepstone.de/jobs/in-ulm?radius=100");
   await page.getByRole("button", { name: "Große Gruppe hinzufügen" }).click();
   const region = page.getByRole("button", { name: "Ulm" });
   await expect(region).toBeVisible();
+  await page.getByText("Kleine Gruppen · Suchbegriffe", { exact: true }).click();
   await page.getByLabel("Suchbegriffe", { exact: true }).fill("Java Spring");
   await page.getByRole("button", { name: "Kleine Gruppe hinzufügen" }).click();
   const term = page.getByRole("button", { name: "Java Spring" });
@@ -538,6 +551,7 @@ test("CSV aus StepStone Suchgruppen importiert nur kleine Gruppen und behält di
     "TRUE,+java +spring,4",
   ].join("\r\n");
   await expect(page.getByLabel("CSV-Datei")).toBeHidden();
+  await page.getByText("Kleine Gruppen · Suchbegriffe", { exact: true }).click();
   await page.getByText("Kleine Gruppen aus CSV").click();
   await page.getByLabel("CSV-Datei").setInputFiles({
     name: "StepStone Suchgruppen.csv",
@@ -610,4 +624,44 @@ test("Beim Neuladen bleiben Filter und Stellenliste an ihrer Position", async ({
 
   await page.getByText("Aktionen", { exact: true }).click();
   await expect(lastCheck).toBeVisible();
+});
+
+test("Passende Stellen lassen sich markieren und nach dem Neuladen filtern", async ({
+  page,
+  database,
+  createAccount,
+}) => {
+  const account = await createAccount();
+  await login(page.request, account.email);
+  const url = "https://example.test/passend";
+  await database.jobListing.createMany({
+    data: [
+      {
+        userId: account.id,
+        url,
+      },
+      {
+        userId: account.id,
+        url: "https://example.test/andere",
+        status: "NICHT_PASSEND",
+      },
+    ],
+  });
+
+  await page.goto(ROUTES.jobs);
+  const row = page.getByRole("row").filter({ hasText: url });
+  const status = row.getByRole("combobox", { name: "Stellenstatus" });
+  await status.selectOption({ label: "Passend" });
+  await expect(status).toHaveValue("PASSEND");
+
+  const filter = page.getByRole("combobox", {
+    name: "Status",
+    exact: true,
+  });
+  await filter.selectOption({ label: "Passend" });
+  await expect(page).toHaveURL(/status=PASSEND/);
+  await page.reload();
+  await expect(filter).toHaveValue("PASSEND");
+  await expect(status).toHaveValue("PASSEND");
+  await expect(page.locator("td a")).toHaveCount(1);
 });

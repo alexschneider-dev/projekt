@@ -177,17 +177,15 @@ das Resend-Konto.
 
 ### Stellenstatus
 
-Stellen verwenden das Prisma-Enum `JobStatus`: `PENDING` (Standard), `BEWORBEN`,
-`NICHT_PASSEND` und `AUSGELAUFEN`. Der Status ist direkt in der Tabelle änderbar.
-Der URL-Filter lautet beispielsweise `/stellen?status=BEWORBEN`; ohne Statusparameter
+Stellen verwenden das Prisma-Enum `JobStatus` mit den Werten `PENDING` (Standard),
+`BEWORBEN`, `PASSEND`, `NICHT_PASSEND` und `AUSGELAUFEN`. Der Status ist direkt in der Tabelle änderbar.
+Mit `/stellen?status=PASSEND` werden nur passende Stellen angezeigt. Ohne Statusparameter
 werden alle Stellen angezeigt. Ein Filterwechsel setzt die Seite auf 1 zurück.
 Der Zähler oben zählt alle eigenen Stellen mit Status `PENDING`.
 
 Der CSV-Abgleich setzt ausschließlich bereits vorhandene eigene Stellen auf
-`BEWORBEN`, auch wenn sie zuvor als nicht passend oder ausgelaufen eingestuft waren.
-Die Migration übernimmt bisher markierte Stellen als `BEWORBEN`, alle übrigen als
-`PENDING`. Vor dem Start der neuen Anwendung `prisma migrate deploy` ausführen
-und den Prisma-Client neu generieren.
+`BEWORBEN`, unabhängig vom bisherigen Status.
+Die Migration für `PASSEND` lässt alle bestehenden Statuswerte unverändert.
 
 ### Prisma im lokalen Entwicklungsbetrieb
 

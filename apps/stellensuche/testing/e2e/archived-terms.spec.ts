@@ -74,6 +74,7 @@ test("Archivierte Suchbegriffe bleiben mit genau ihren Suchbereichen filterbar",
   );
 
   await page.goto(ROUTES.jobSearches);
+  await page.getByText("Kleine Gruppen · Suchbegriffe", { exact: true }).click();
   const archive = page.getByRole("button", { name: "Archivieren" });
   await expect(archive).toHaveCount(2);
   await archive.first().click();
@@ -108,6 +109,7 @@ test("Archivierte Suchbegriffe bleiben mit genau ihren Suchbereichen filterbar",
   await expect(links).toHaveCount(1);
 
   await page.goto(ROUTES.jobSearches);
+  await page.getByText("Kleine Gruppen · Suchbegriffe", { exact: true }).click();
   await page.getByText("Archivierte Gruppen (1)").click();
   await page.getByRole("button", { name: "Wiederherstellen · Java" }).click();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");

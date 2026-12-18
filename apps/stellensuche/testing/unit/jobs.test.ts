@@ -53,6 +53,7 @@ describe("Stellen: Validierung und URL-Zustand", () => {
   it("prüft Statuswerte und erhält Filter beim Seitenwechsel", () => {
     expect(jobsQuerySchema.parse({ status: "BEWORBEN" }).status).toBe("BEWORBEN");
     expect(jobsQuerySchema.parse({ status: "PENDING" }).status).toBe("PENDING");
+    expect(jobsQuerySchema.parse({ status: "PASSEND" }).status).toBe("PASSEND");
     expect(jobsQuerySchema.parse({ status: "NICHT_PASSEND" }).status).toBe("NICHT_PASSEND");
     expect(jobsQuerySchema.parse({ status: "AUSGELAUFEN" }).status).toBe("AUSGELAUFEN");
     expect(jobsQuerySchema.parse({}).status).toBeUndefined();
