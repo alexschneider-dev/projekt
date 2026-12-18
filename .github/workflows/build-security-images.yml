@@ -37,7 +37,7 @@ jobs:
           - context: infrastructure/security/images/observability-python
             image: ghcr.io/alexschneider-dev/projekt-python:3.13.18-projekt.1
           - context: infrastructure/security/images/edge
-            image: ghcr.io/alexschneider-dev/projekt-haproxy:3.2.27-projekt.2
+            image: ghcr.io/alexschneider-dev/projekt-haproxy:3.2.27-projekt.3
           - context: infrastructure/security/images/redis
             image: ghcr.io/alexschneider-dev/projekt-redis:7.4.12-projekt.1
           - context: infrastructure/security/images/prometheus
